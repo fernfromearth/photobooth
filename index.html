@@ -3,135 +3,192 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#d9ecf7">
 <title>Photobooth</title>
 <style>
+  :root {
+    --sky: #d9ecf7; --check: #c3e0f1; --cream: #fffaf0;
+    --cherry: #cf2f4a; --ink: #3a2230; --line: #e6d8c8;
+  }
   * { box-sizing: border-box; margin: 0; }
   [hidden] { display: none !important; }
   body {
-    height: 100vh; height: 100dvh;
-    display: flex; flex-direction: column;
-    background: #101312; color: #eef2ef;
-    font: 16px/1.5 system-ui, sans-serif;
+    height: 100vh; height: 100dvh; overflow: hidden; color: var(--ink);
+    font: 16px/1.45 ui-rounded, "Arial Rounded MT Bold", "Nunito", system-ui, sans-serif;
+    /* Two half-transparent stripes crossing each other make gingham. */
+    background:
+      repeating-linear-gradient(0deg, #a9d3eb66 0 20px, transparent 20px 40px),
+      repeating-linear-gradient(90deg, #a9d3eb66 0 20px, transparent 20px 40px),
+      var(--sky);
   }
-  main {
-    position: relative; flex: 1; min-height: 0; background: #000;
-    display: grid; place-items: center; container-type: size;
+  .screen {
+    height: 100%; display: flex; flex-direction: column;
+    padding: env(safe-area-inset-top) 0 env(safe-area-inset-bottom);
   }
-  /* The preview is cropped to 4:3, the same shape as each photo in the frame. */
-  video {
-    width: min(100cqw, 133.33cqh); aspect-ratio: 4 / 3;
-    object-fit: cover; display: block;
+  button, input {
+    min-height: 44px; padding: 0 16px; border-radius: 22px;
+    border: 2px solid var(--line); background: var(--cream);
+    color: inherit; font: inherit;
   }
-  video.mirrored { transform: scaleX(-1); }
+  button { cursor: pointer; }
+  button:disabled { opacity: .45; cursor: default; }
+  button[aria-pressed="true"], button[aria-selected="true"], .main {
+    background: var(--cherry); border-color: var(--cherry); color: #fff;
+  }
+  .main { font-weight: 700; }
+  :focus-visible { outline: 3px solid var(--ink); outline-offset: 2px; }
 
-  #intro {
-    position: absolute; inset: 0; padding: 24px;
-    display: flex; flex-direction: column; align-items: center; justify-content: center;
-    gap: 16px; text-align: center; background: #101312;
+  /* Start */
+  #start { align-items: center; justify-content: center; gap: 20px; padding: 24px; text-align: center; }
+  #start h1 { font-size: clamp(44px, 13vw, 76px); line-height: 1; color: var(--cherry); }
+  #start p { max-width: 32ch; background: var(--cream); padding: 10px 16px; border-radius: 14px; }
+  #sample {
+    width: 150px; aspect-ratio: 3 / 4; padding: 6px 6px 22px; background: #fff;
+    display: grid; grid-template-columns: 1fr 1fr; gap: 5px;
+    transform: rotate(-4deg); box-shadow: 0 8px 20px #3a223033;
   }
-  #message { max-width: 34ch; color: #b9c4bd; }
+  #sample i { background: var(--check); }
+  #open { min-height: 54px; padding: 0 30px; border-radius: 27px; font-size: 18px; }
 
-  button {
-    min-height: 48px; padding: 0 20px;
-    display: inline-flex; align-items: center; justify-content: center;
-    border: 0; border-radius: 24px;
-    background: #29302c; color: inherit; font: inherit; text-decoration: none;
-    cursor: pointer;
+  /* Camera */
+  #stage { position: relative; flex: 1; min-height: 0; margin: 12px; display: grid; place-items: center; container-type: size; }
+  /* 4:5, the same shape as each photo in the frame, so what you see is what you get. */
+  #video {
+    width: min(100cqw, 80cqh); aspect-ratio: 4 / 5; object-fit: cover; display: block;
+    border: 8px solid #fff; background: #fff;
   }
-  button[aria-pressed="true"], #start, #save { background: #ffd24a; color: #1a1605; }
-  button:disabled { opacity: .4; cursor: default; }
-  :focus-visible { outline: 3px solid #ffd24a; outline-offset: 3px; }
-  #start, #save { font-weight: 600; }
-
-  footer {
-    display: grid; grid-template-columns: 1fr auto 1fr; align-items: center; gap: 12px;
-    padding: 16px 16px calc(16px + env(safe-area-inset-bottom));
-  }
-  #shutter {
-    width: 72px; height: 72px; padding: 0; border-radius: 50%;
-    background: #fff; border: 5px solid #101312; box-shadow: 0 0 0 3px #fff;
-  }
-  #flip { justify-self: end; }
-  #torch { position: absolute; top: calc(16px + env(safe-area-inset-top)); right: 16px; }
-  #notice {
-    position: absolute; left: 16px; right: 16px; bottom: 16px; padding: 12px 16px;
-    border-radius: 12px; background: #29302c; text-align: center;
-  }
+  #video.mirrored { transform: scaleX(-1); }
+  #torch { position: absolute; top: 16px; right: 16px; }
   #count {
-    position: absolute; font-size: 160px; font-weight: 700; line-height: 1;
-    text-shadow: 0 2px 24px #000a; pointer-events: none;
+    position: absolute; font-size: 150px; font-weight: 700; line-height: 1;
+    color: #fff; text-shadow: 0 2px 20px #000a; pointer-events: none;
   }
   #blink { position: absolute; inset: 0; background: #fff; opacity: 0; pointer-events: none; }
-  #shutter.shooting { background: #e5484d; }
-
-  #result {
-    position: fixed; inset: 0; background: #101312;
-    display: flex; flex-direction: column; gap: 14px;
-    padding: 16px 16px calc(16px + env(safe-area-inset-bottom));
+  #notice {
+    position: absolute; left: 16px; right: 16px; bottom: 16px; padding: 10px 14px;
+    border-radius: 14px; background: var(--cream); text-align: center;
   }
-  #photo { flex: 1; min-height: 0; width: 100%; object-fit: contain; }
-  .row { display: flex; flex-wrap: wrap; justify-content: center; gap: 10px; }
-  #caption {
-    width: min(100%, 360px); min-height: 48px; margin: 0 auto; padding: 0 16px;
-    border: 1px solid #55605a; border-radius: 12px;
-    background: #1a1f1c; color: inherit; font: inherit; text-align: center;
+  #slots { display: flex; justify-content: center; gap: 8px; }
+  #slots div { width: 44px; height: 55px; background: #ffffffb0; border: 3px solid #fff; }
+  #slots canvas { width: 100%; height: 100%; display: block; }
+  #controls { display: grid; grid-template-columns: 1fr auto 1fr; align-items: center; padding: 14px 16px 18px; }
+  #shutter { width: 72px; height: 72px; padding: 0; border-radius: 50%; border: 6px solid #fff; background: var(--cherry); }
+  #shutter.shooting { background: var(--ink); }
+  #flip { justify-self: end; }
+  #exit { justify-self: start; }
+
+  /* Decorate */
+  .bar { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 10px 12px; }
+  #work { flex: 1; min-height: 0; display: flex; flex-direction: column; }
+  #board { flex: 1; min-height: 0; margin: 4px 12px 10px; display: grid; place-items: center; container-type: size; }
+  #page {
+    width: min(100cqw, 75cqh); aspect-ratio: 3 / 4; display: block; background: #fff;
+    box-shadow: 0 6px 18px #3a223033; touch-action: none;
+  }
+  #tray { background: var(--cream); padding: 10px 12px; display: flex; flex-direction: column; gap: 10px; }
+  .row { display: flex; gap: 8px; justify-content: center; align-items: center; }
+  #tools button { flex: 1; max-width: 120px; }
+  #colors { gap: 6px; }
+  #colors button { flex: 0 1 34px; aspect-ratio: 1; min-height: 0; padding: 0; border-radius: 50%; border: 3px solid #fff; box-shadow: 0 0 0 1px var(--line); }
+  #colors button[aria-pressed="true"] { box-shadow: 0 0 0 3px var(--ink); }
+  .panel { min-height: 60px; }
+  #stickers { overflow-x: auto; justify-content: safe center; }
+  #stickers button { flex: none; width: 58px; height: 58px; padding: 4px; border-radius: 14px; background: #fff; }
+  #stickers canvas { width: 100%; height: 100%; display: block; }
+  #words { flex: 1; min-width: 0; max-width: 300px; background: #fff; }
+  #edit button { width: 48px; padding: 0; font-size: 20px; }
+  #edit #remove { width: auto; padding: 0 14px; font-size: 16px; }
+
+  @media (min-width: 800px) {
+    #work { flex-direction: row; }
+    #tray { width: 330px; padding: 18px; gap: 18px; margin: 4px 12px 12px 0; border-radius: 18px; }
+    #stickers { flex-wrap: wrap; }
   }
 </style>
 </head>
 <body>
-<main>
-  <!-- playsinline: stops iPhone Safari from opening the video fullscreen -->
-  <video id="video" autoplay playsinline muted></video>
-  <button id="torch" aria-pressed="false" hidden>Flash</button>
-  <div id="count" aria-live="assertive"></div>
-  <div id="blink"></div>
-  <p id="notice" role="status" hidden></p>
-  <div id="intro">
-    <p id="message" role="status">Your browser will ask for permission. Photos stay on this device.</p>
-    <button id="start">Open camera</button>
+
+<section id="start" class="screen">
+  <div id="sample" aria-hidden="true"><i></i><i></i><i></i><i></i></div>
+  <h1>Photobooth</h1>
+  <p id="message" role="status">Four photos, one white frame. Everything stays on this device.</p>
+  <button id="open" class="main">Open camera</button>
+</section>
+
+<section id="camera" class="screen" hidden>
+  <div id="stage">
+    <!-- playsinline: stops iPhone Safari from opening the video fullscreen -->
+    <video id="video" autoplay playsinline muted></video>
+    <button id="torch" aria-pressed="false">Flash</button>
+    <div id="count" aria-live="assertive"></div>
+    <div id="blink"></div>
+    <p id="notice" role="status" hidden></p>
   </div>
-</main>
+  <div id="slots" aria-hidden="true"><div></div><div></div><div></div><div></div></div>
+  <div id="controls">
+    <button id="exit">Back</button>
+    <button id="shutter" aria-label="Start countdown"></button>
+    <button id="flip">Flip</button>
+  </div>
+</section>
 
-<footer>
-  <button id="mode" style="justify-self:start" disabled>4 photos</button>
-  <button id="shutter" aria-label="Start countdown" disabled></button>
-  <button id="flip" disabled>Flip</button>
-</footer>
-
-<section id="result" aria-label="Your framed photo" hidden>
-  <img id="photo" alt="Your framed photo">
-  <div id="frames" class="row"></div>
-  <input id="caption" maxlength="28" aria-label="Caption" placeholder="Add a caption">
-  <div class="row">
+<section id="decorate" class="screen" hidden>
+  <div class="bar">
     <button id="retake">Retake</button>
-    <button id="save">Save</button>
+    <button id="undo" disabled>Undo</button>
+    <button id="save" class="main">Save</button>
+  </div>
+  <div id="work">
+    <div id="board">
+      <canvas id="page" width="1200" height="1600" tabindex="0"
+        aria-label="Your framed photos. Arrow keys move the selected sticker, Delete removes it."></canvas>
+    </div>
+    <div id="tray">
+      <div id="tools" class="row" role="tablist" aria-label="Decorate">
+        <button role="tab" data-tool="stickers" aria-selected="true">Stickers</button>
+        <button role="tab" data-tool="text" aria-selected="false">Text</button>
+        <button role="tab" data-tool="draw" aria-selected="false">Draw</button>
+      </div>
+      <div id="colors" class="row"></div>
+      <div id="stickers" class="row panel" data-panel="stickers"></div>
+      <form id="textForm" class="row panel" data-panel="text" hidden>
+        <input id="words" maxlength="30" aria-label="Text to add" placeholder="Write something">
+        <button class="main">Add</button>
+      </form>
+      <p class="row panel" data-panel="draw" hidden>Draw on the photo with your finger.</p>
+      <div id="edit" class="row">
+        <button data-edit="smaller" aria-label="Smaller">−</button>
+        <button data-edit="bigger" aria-label="Bigger">+</button>
+        <button data-edit="left" aria-label="Rotate left">↺</button>
+        <button data-edit="right" aria-label="Rotate right">↻</button>
+        <button id="remove" data-edit="remove">Delete</button>
+      </div>
+    </div>
   </div>
 </section>
 
 <script>
 const $ = (id) => document.getElementById(id);
+const wait = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
+
+function showScreen(name) {
+  for (const id of ["start", "camera", "decorate"]) $(id).hidden = id !== name;
+}
+
+/* ---------- The white frame (pixels in the final image) ---------- */
+const PAGE_W = 1200, PAGE_H = 1600;
+const MARGIN = 44, GAP = 40;
+const SHOT_W = (PAGE_W - MARGIN * 2 - GAP) / 2; // 536
+const SHOT_H = SHOT_W * 5 / 4;                  // 670
+const SHOTS = 4;
+
+/* ---------- Camera ---------- */
 const video = $("video");
-
-let stream = null;          // the live camera feed, or null when it is off
-let facing = "environment"; // "environment" = rear camera, "user" = front
-let photoUrl = null;
-let photoBlob = null;
-let shotCount = 4;          // 4 = strip, 1 = single
-let shots = [];             // one canvas per photo taken
-let session = 0;            // changes whenever a countdown should be abandoned
+let stream = null;     // the live camera feed, or null when it is off
+let facing = "user";   // "user" = front camera, "environment" = rear
+let shots = [];        // one canvas per photo taken
+let session = 0;       // changes whenever a countdown should be abandoned
 let shooting = false;
-
-// Add your own frame here: any CSS colour works for paper and ink.
-const FRAMES = {
-  White: { paper: "#ffffff", ink: "#222222" },
-  Black: { paper: "#151515", ink: "#f5f5f5" },
-  Pink:  { paper: "#f7b9cb", ink: "#6b1f3a" },
-  Film:  { paper: "#1c1712", ink: "#f2c879", holes: true },
-};
-let frame = FRAMES.White;
-
-// All sizes in pixels of the final image.
-const SHOT_W = 960, SHOT_H = 720, MARGIN = 72, GAP = 36, CAPTION_H = 170;
 
 const ERRORS = {
   NotAllowedError: "Camera access was blocked. Allow it in your browser's site settings, then try again.",
@@ -139,65 +196,27 @@ const ERRORS = {
   NotReadableError: "The camera couldn't start. Another app may be using it.",
 };
 
-function setReady(ready) {
-  $("intro").hidden = ready;
-  $("shutter").disabled = !ready;
-  $("flip").disabled = !ready;
-  $("mode").disabled = !ready;
-}
-
-function showTorch(on) {
-  $("torch").setAttribute("aria-pressed", on);
-}
-
 function showNotice(text) {
   $("notice").textContent = text;
   $("notice").hidden = !text;
 }
 
-async function toggleTorch() {
-  const track = stream?.getVideoTracks()[0];
-  if (!track) return;
-  const on = $("torch").getAttribute("aria-pressed") !== "true";
-  $("torch").disabled = true;
-  showNotice("");
-  try {
-    // The light belongs to the camera track, so it's switched on as a track setting.
-    await track.applyConstraints({ advanced: [{ torch: on }] });
-    // Browsers silently ignore "advanced" settings they can't meet, so no error
-    // doesn't mean the light is on. Check that the camera really has one.
-    const works = track.getCapabilities?.().torch || track.getSettings().torch;
-    if (on && !works) {
-      await track.applyConstraints({ advanced: [{ torch: false }] });
-      throw new Error("no torch reported");
-    }
-    showTorch(on);
-  } catch (err) {
-    console.error("Flash failed:", err);
-    showNotice("This browser reports no flash for this camera. Try Flip for the rear camera, or a phone with a newer browser.");
-  } finally {
-    $("torch").disabled = false;
-  }
-}
+function setTorch(on) { $("torch").setAttribute("aria-pressed", on); }
 
 function stopCamera() {
   cancelShooting();
   if (stream) stream.getTracks().forEach((track) => track.stop());
   stream = null;
   video.srcObject = null;
-  // Stopping the track also turns the light off.
-  $("torch").hidden = true;
-  showTorch(false);
+  setTorch(false); // stopping the track also turns the light off
   showNotice("");
 }
 
 async function startCamera() {
-  $("start").disabled = true;
-  $("shutter").disabled = true;
-  $("flip").disabled = true;
+  const buttons = ["open", "shutter", "flip", "torch"];
+  for (const id of buttons) $(id).disabled = true;
   // Many phones can't run two cameras at once, so release the old one first.
   stopCamera();
-
   try {
     // mediaDevices is undefined unless the page is on HTTPS or localhost.
     if (!navigator.mediaDevices) {
@@ -208,54 +227,82 @@ async function startCamera() {
       video: { facingMode: facing, width: { ideal: 1920 }, height: { ideal: 1080 } },
       audio: false,
     });
-
     const track = stream.getVideoTracks()[0];
     // Fires if permission is revoked or the camera is unplugged.
     track.addEventListener("ended", () => {
       stopCamera();
+      if ($("camera").hidden) return;
       $("message").textContent = "The camera stopped.";
-      setReady(false);
+      showScreen("start");
     });
-
     // Mirror only the front camera, so it behaves like a mirror.
     const actual = track.getSettings().facingMode || facing;
     video.classList.toggle("mirrored", actual === "user");
-
+    showScreen("camera");
     video.srcObject = stream;
     await video.play();
-    setReady(true);
-    $("torch").hidden = false;
+    fillSlots();
   } catch (err) {
     stopCamera();
     $("message").textContent = ERRORS[err.name] || err.message;
-    setReady(false);
+    showScreen("start");
   } finally {
-    $("start").disabled = false;
+    for (const id of buttons) $(id).disabled = false;
   }
 }
 
-const wait = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
+async function toggleTorch() {
+  const track = stream?.getVideoTracks()[0];
+  if (!track) return;
+  const on = $("torch").getAttribute("aria-pressed") !== "true";
+  $("torch").disabled = true;
+  showNotice("");
+  try {
+    await track.applyConstraints({ advanced: [{ torch: on }] });
+    // Browsers silently ignore "advanced" settings they can't meet, so no error
+    // doesn't mean the light is on. Check that the camera really has one.
+    const works = track.getCapabilities?.().torch || track.getSettings().torch;
+    if (on && !works) {
+      await track.applyConstraints({ advanced: [{ torch: false }] });
+      throw new Error("no torch reported");
+    }
+    setTorch(on);
+  } catch (err) {
+    console.error("Flash failed:", err);
+    showNotice("No flash on this camera. Try Flip for the rear camera.");
+  } finally {
+    $("torch").disabled = false;
+  }
+}
 
+/* ---------- Taking four photos ---------- */
 function setShooting(on) {
   shooting = on;
   $("shutter").classList.toggle("shooting", on);
   $("shutter").setAttribute("aria-label", on ? "Cancel" : "Start countdown");
-  $("flip").disabled = $("mode").disabled = on;
+  $("flip").disabled = on;
   if (!on) $("count").textContent = "";
 }
 
 function cancelShooting() {
   session++;
-  if (shooting) setShooting(false);
+  if (!shooting) return;
+  setShooting(false);
+  shots = [];
+  fillSlots();
+}
+
+function fillSlots() {
+  [...$("slots").children].forEach((slot, i) => slot.replaceChildren(...(shots[i] ? [shots[i]] : [])));
 }
 
 async function runBooth() {
   const mine = ++session;
   shots = [];
+  fillSlots();
   setShooting(true);
   showNotice("");
-
-  for (let i = 0; i < shotCount; i++) {
+  for (let i = 0; i < SHOTS; i++) {
     for (let n = 3; n > 0; n--) {
       $("count").textContent = n;
       await wait(1000);
@@ -263,123 +310,412 @@ async function runBooth() {
     }
     $("count").textContent = "";
     shots.push(grabShot());
+    fillSlots();
     if (!matchMedia("(prefers-reduced-motion: reduce)").matches) {
       $("blink").animate([{ opacity: 0.9 }, { opacity: 0 }], 350);
     }
-    await wait(600);
+    await wait(700);
     if (mine !== session) return;
   }
-
   setShooting(false);
-  if ($("torch").getAttribute("aria-pressed") === "true") toggleTorch();
-  $("result").hidden = false;
-  drawFrame();
+  stopCamera();
+  openDecorate();
 }
 
-// Copies the current video frame, cropped to 4:3 around the centre.
+// Copies the current video frame, cropped to 4:5 around the centre.
 function grabShot() {
   const canvas = document.createElement("canvas");
   canvas.width = SHOT_W;
   canvas.height = SHOT_H;
   const ctx = canvas.getContext("2d");
-
   // CSS mirroring doesn't affect canvas, so repeat it here to match the preview.
   if (video.classList.contains("mirrored")) {
     ctx.translate(SHOT_W, 0);
     ctx.scale(-1, 1);
   }
   const vw = video.videoWidth, vh = video.videoHeight;
-  // Scale until the video covers the whole shot; whatever hangs over is cropped.
   const scale = Math.max(SHOT_W / vw, SHOT_H / vh);
   const w = vw * scale, h = vh * scale;
   ctx.drawImage(video, (SHOT_W - w) / 2, (SHOT_H - h) / 2, w, h);
   return canvas;
 }
 
-// Draws paper, photos and caption onto one canvas, then turns it into a JPEG.
-function drawFrame() {
-  const canvas = document.createElement("canvas");
-  canvas.width = SHOT_W + MARGIN * 2;
-  canvas.height = MARGIN + shots.length * (SHOT_H + GAP) - GAP + CAPTION_H;
-  const ctx = canvas.getContext("2d");
+/* ---------- Stickers: each shape is drawn around (0,0), about 100 wide ---------- */
+const COLORS = { Cherry: "#e0405a", Orange: "#ff9a3d", Butter: "#f7c93b", Leaf: "#58b368", Sky: "#4aa8dc", Grape: "#9a6fd0", Ink: "#3a2230", White: "#ffffff" };
+let color = COLORS.Cherry;
 
-  ctx.fillStyle = frame.paper;
-  ctx.fillRect(0, 0, canvas.width, canvas.height);
+function circles(...list) {
+  return list.map(([x, y, r]) => { const p = new Path2D(); p.arc(x, y, r, 0, 7); return p; });
+}
+function around(count, radius, r) {
+  return circles(...Array.from({ length: count }, (_, i) => {
+    const a = (i / count) * 2 * Math.PI - Math.PI / 2;
+    return [Math.cos(a) * radius, Math.sin(a) * radius, r];
+  }));
+}
+function star() {
+  const p = new Path2D();
+  for (let i = 0; i < 10; i++) {
+    const a = (i / 10) * 2 * Math.PI - Math.PI / 2, r = i % 2 ? 23 : 47;
+    p.lineTo(Math.cos(a) * r, Math.sin(a) * r);
+  }
+  p.closePath();
+  return [p];
+}
+const path = (...d) => d.map((s) => new Path2D(s));
 
-  if (frame.holes) {
-    ctx.fillStyle = "#f4efe6";
-    for (let y = 24; y < canvas.height - 40; y += 78) {
-      ctx.fillRect(20, y, 32, 44);
-      ctx.fillRect(canvas.width - 52, y, 32, 44);
+// To add a sticker, add a line here. Paths use SVG path syntax.
+const SHAPES = {
+  Heart: { parts: path("M0 42C-70 -2 -48 -44 -22 -44C-9 -44 0 -34 0 -24C0 -34 9 -44 22 -44C48 -44 70 -2 0 42Z") },
+  Star: { parts: star() },
+  Flower: { parts: around(5, 25, 20), middle: 14 },
+  Clover: { parts: [...path("M-3 0Q4 28 -6 48L4 50Q12 28 5 0Z"), ...circles([-17, -21, 19], [17, -21, 19], [-19, 11, 19], [19, 11, 19], [0, -5, 14])] },
+  Bow: { parts: path("M0 0C-14 -26 -40 -34 -46 -26C-52 -16 -52 16 -46 26C-40 34 -14 26 0 0Z", "M0 0C14 -26 40 -34 46 -26C52 -16 52 16 46 26C40 34 14 26 0 0Z"), middle: 12 },
+  Moon: { parts: path("M12 -45A46 46 0 1 0 42 22A36 36 0 1 1 12 -45Z") },
+  Cloud: { parts: circles([-26, 10, 20], [0, -8, 26], [27, 9, 21], [0, 14, 18]) },
+  Candy: { parts: [...path("M-16 0L-48 -22Q-40 0 -48 22Z", "M16 0L48 -22Q40 0 48 22Z"), ...circles([0, 0, 25])] },
+};
+
+function drawSticker(ctx, shape, fill) {
+  const { parts, middle } = SHAPES[shape];
+  ctx.lineJoin = "round";
+  // White cut-out edge first, then colour, then a small shine on top.
+  ctx.save();
+  ctx.shadowColor = "#3a223055";
+  ctx.shadowBlur = 8;
+  ctx.shadowOffsetY = 3;
+  ctx.strokeStyle = "#fff";
+  ctx.lineWidth = 14;
+  for (const p of parts) ctx.stroke(p);
+  ctx.restore();
+  ctx.fillStyle = fill;
+  for (const p of parts) ctx.fill(p);
+  if (middle) {
+    ctx.fillStyle = "#fff8dc";
+    ctx.beginPath();
+    ctx.arc(0, 0, middle, 0, 7);
+    ctx.fill();
+  }
+}
+
+/* ---------- Decorations ----------
+   Plain data, redrawn from scratch every time. That makes undo easy:
+   save a copy of the list before each change, put the old copy back. */
+let items = [];     // { kind: "sticker" | "text" | "line", ... }
+let past = [];      // earlier copies of items, as JSON
+let selected = -1;  // index in items, or -1
+let tool = "stickers";
+const page = $("page");
+const pageCtx = page.getContext("2d");
+const FONT = '700 100px ui-rounded, "Arial Rounded MT Bold", system-ui, sans-serif';
+
+function remember() {
+  past.push(JSON.stringify(items));
+  $("undo").disabled = false;
+}
+
+function drawPage(ctx, showSelection) {
+  ctx.fillStyle = "#fff";
+  ctx.fillRect(0, 0, PAGE_W, PAGE_H);
+  shots.forEach((shot, i) => {
+    const column = i % 2, row = Math.floor(i / 2);
+    ctx.drawImage(shot, MARGIN + column * (SHOT_W + GAP), MARGIN + row * (SHOT_H + GAP));
+  });
+  items.forEach((item, i) => {
+    ctx.save();
+    if (item.kind === "line") {
+      ctx.strokeStyle = item.color;
+      ctx.lineWidth = 12;
+      ctx.lineCap = ctx.lineJoin = "round";
+      ctx.beginPath();
+      for (const [x, y] of item.points) ctx.lineTo(x, y);
+      if (item.points.length === 1) ctx.lineTo(...item.points[0]); // a dot
+      ctx.stroke();
+    } else {
+      ctx.translate(item.x, item.y);
+      ctx.rotate(item.angle);
+      ctx.scale(item.scale, item.scale);
+      if (item.kind === "sticker") {
+        drawSticker(ctx, item.shape, item.color);
+      } else {
+        ctx.font = FONT;
+        ctx.textAlign = "center";
+        ctx.textBaseline = "middle";
+        ctx.fillStyle = item.color;
+        ctx.fillText(item.text, 0, 0);
+      }
+      if (showSelection && i === selected) {
+        const [w, h] = halfSize(item);
+        ctx.strokeStyle = "#cf2f4a";
+        ctx.lineWidth = 5 / item.scale;
+        ctx.setLineDash([16 / item.scale, 12 / item.scale]);
+        ctx.strokeRect(-w, -h, w * 2, h * 2);
+      }
+    }
+    ctx.restore();
+  });
+}
+
+let queued = false;
+function redraw() {
+  for (const b of $("edit").children) b.disabled = selected < 0;
+  if (queued) return;
+  queued = true; // at most one drawing per screen refresh
+  requestAnimationFrame(() => { queued = false; drawPage(pageCtx, true); });
+}
+
+function halfSize(item) {
+  if (item.kind === "sticker") return [60, 60];
+  pageCtx.save();
+  pageCtx.font = FONT;
+  const width = pageCtx.measureText(item.text).width;
+  pageCtx.restore();
+  return [width / 2 + 16, 62];
+}
+
+function itemAt(x, y) {
+  for (let i = items.length - 1; i >= 0; i--) { // topmost first
+    const item = items[i];
+    if (item.kind === "line") continue;
+    // Undo the item's own move, rotation and scale, then test a plain box.
+    const dx = x - item.x, dy = y - item.y;
+    const cos = Math.cos(-item.angle), sin = Math.sin(-item.angle);
+    const lx = (dx * cos - dy * sin) / item.scale;
+    const ly = (dx * sin + dy * cos) / item.scale;
+    const [w, h] = halfSize(item);
+    if (Math.abs(lx) <= w && Math.abs(ly) <= h) return i;
+  }
+  return -1;
+}
+
+function addItem(item) {
+  remember();
+  items.push({ x: PAGE_W / 2, y: PAGE_H / 2, angle: 0, scale: 1, color, ...item });
+  selected = items.length - 1;
+  redraw();
+}
+
+function openDecorate() {
+  const date = new Date().toLocaleDateString("en-GB", { day: "numeric", month: "short", year: "numeric" });
+  items = [{ kind: "text", text: date, x: PAGE_W / 2, y: PAGE_H - 88, angle: 0, scale: 0.6, color: COLORS.Ink }];
+  past = [];
+  selected = -1;
+  $("undo").disabled = true;
+  showScreen("decorate");
+  redraw();
+}
+
+/* ---------- Touch: one finger moves, two fingers resize and rotate ---------- */
+const fingers = new Map();
+let gesture = null;
+
+function pointOnPage(event) {
+  const box = page.getBoundingClientRect();
+  return [(event.clientX - box.left) * PAGE_W / box.width, (event.clientY - box.top) * PAGE_H / box.height];
+}
+
+// Snapshot of fingers and item; every move is measured against this.
+function beginGesture() {
+  const item = items[selected];
+  gesture = item && fingers.size ? { ...spread(), item: { ...item }, saved: gesture?.saved } : null;
+}
+function spread() {
+  const [a, b = a] = [...fingers.values()];
+  return {
+    x: (a[0] + b[0]) / 2, y: (a[1] + b[1]) / 2,
+    distance: Math.hypot(b[0] - a[0], b[1] - a[1]),
+    turn: Math.atan2(b[1] - a[1], b[0] - a[0]),
+  };
+}
+
+page.addEventListener("pointerdown", (event) => {
+  if (fingers.size >= 2) return;
+  if (tool === "draw" && fingers.size) return;
+  page.setPointerCapture(event.pointerId);
+  const point = pointOnPage(event);
+  fingers.set(event.pointerId, point);
+  if (tool === "draw") {
+    remember();
+    items.push({ kind: "line", color, points: [point] });
+  } else {
+    if (fingers.size === 1) { selected = itemAt(...point); gesture = null; }
+    beginGesture();
+  }
+  redraw();
+});
+
+page.addEventListener("pointermove", (event) => {
+  if (!fingers.has(event.pointerId)) return;
+  const point = pointOnPage(event);
+  fingers.set(event.pointerId, point);
+  if (tool === "draw") {
+    items.at(-1)?.points?.push(point);
+  } else if (gesture) {
+    if (!gesture.saved) { remember(); gesture.saved = true; }
+    const now = spread(), item = items[selected], from = gesture.item;
+    item.x = Math.min(PAGE_W, Math.max(0, from.x + now.x - gesture.x));
+    item.y = Math.min(PAGE_H, Math.max(0, from.y + now.y - gesture.y));
+    if (fingers.size === 2 && gesture.distance > 0) {
+      item.scale = clampScale(from.scale * now.distance / gesture.distance);
+      item.angle = from.angle + now.turn - gesture.turn;
     }
   }
+  redraw();
+});
 
-  shots.forEach((shot, i) => {
-    ctx.drawImage(shot, MARGIN, MARGIN + i * (SHOT_H + GAP));
+for (const type of ["pointerup", "pointercancel"]) {
+  page.addEventListener(type, (event) => {
+    if (fingers.delete(event.pointerId) && tool !== "draw") beginGesture();
   });
-
-  ctx.fillStyle = frame.ink;
-  ctx.font = "600 60px system-ui, sans-serif";
-  ctx.textAlign = "center";
-  ctx.textBaseline = "middle";
-  ctx.fillText($("caption").value, canvas.width / 2, canvas.height - CAPTION_H / 2, SHOT_W);
-
-  const mine = ++drawId;
-  canvas.toBlob((blob) => {
-    if (!blob || mine !== drawId) return; // a newer drawing has replaced this one
-    if (photoUrl) URL.revokeObjectURL(photoUrl); // free the previous image
-    photoBlob = blob;
-    photoUrl = URL.createObjectURL(blob);
-    $("photo").src = photoUrl;
-  }, "image/jpeg", 0.92);
 }
-let drawId = 0;
 
+const clampScale = (s) => Math.min(8, Math.max(0.3, s));
+
+function edit(action) {
+  const item = items[selected];
+  if (!item) return;
+  remember();
+  if (action === "smaller") item.scale = clampScale(item.scale / 1.2);
+  if (action === "bigger") item.scale = clampScale(item.scale * 1.2);
+  if (action === "left") item.angle -= Math.PI / 12;
+  if (action === "right") item.angle += Math.PI / 12;
+  if (action === "remove") { items.splice(selected, 1); selected = -1; }
+  redraw();
+}
+
+page.addEventListener("keydown", (event) => {
+  const item = items[selected];
+  if (!item) return;
+  const move = { ArrowLeft: [-20, 0], ArrowRight: [20, 0], ArrowUp: [0, -20], ArrowDown: [0, 20] }[event.key];
+  if (move) {
+    event.preventDefault();
+    remember();
+    item.x += move[0];
+    item.y += move[1];
+    redraw();
+  } else if (event.key === "Delete" || event.key === "Backspace") {
+    event.preventDefault();
+    edit("remove");
+  }
+});
+
+/* ---------- Tray ---------- */
+function drawTray() {
+  for (const button of $("stickers").children) {
+    const ctx = button.firstChild.getContext("2d");
+    ctx.setTransform(1, 0, 0, 1, 0, 0);
+    ctx.clearRect(0, 0, 120, 120);
+    ctx.translate(60, 60);
+    ctx.scale(0.92, 0.92);
+    drawSticker(ctx, button.dataset.shape, color);
+  }
+}
+
+for (const shape of Object.keys(SHAPES)) {
+  const button = document.createElement("button");
+  const canvas = document.createElement("canvas");
+  canvas.width = canvas.height = 120;
+  button.dataset.shape = shape;
+  button.setAttribute("aria-label", `Add ${shape.toLowerCase()}`);
+  button.append(canvas);
+  button.addEventListener("click", () => addItem({
+    kind: "sticker", shape, scale: 2.2,
+    // A small random offset, so repeated stickers don't hide each other.
+    x: PAGE_W / 2 + (Math.random() - 0.5) * 400,
+    y: PAGE_H / 2 + (Math.random() - 0.5) * 400,
+    angle: (Math.random() - 0.5) * 0.5,
+  }));
+  $("stickers").append(button);
+}
+
+for (const [name, value] of Object.entries(COLORS)) {
+  const button = document.createElement("button");
+  button.style.background = value;
+  button.setAttribute("aria-label", name);
+  button.setAttribute("aria-pressed", value === color);
+  button.addEventListener("click", () => {
+    color = value;
+    for (const b of $("colors").children) b.setAttribute("aria-pressed", b === button);
+    if (items[selected]) { remember(); items[selected].color = value; redraw(); }
+    drawTray();
+  });
+  $("colors").append(button);
+}
+drawTray();
+
+for (const tab of $("tools").children) {
+  tab.addEventListener("click", () => {
+    tool = tab.dataset.tool;
+    for (const t of $("tools").children) t.setAttribute("aria-selected", t === tab);
+    for (const p of document.querySelectorAll("[data-panel]")) p.hidden = p.dataset.panel !== tool;
+    if (tool === "draw") selected = -1;
+    redraw();
+  });
+}
+
+$("textForm").addEventListener("submit", (event) => {
+  event.preventDefault();
+  const text = $("words").value.trim();
+  if (!text) return;
+  addItem({ kind: "text", text });
+  // Shrink long text so it starts inside the page.
+  const item = items[selected];
+  item.scale = Math.min(1, (PAGE_W - 100) / (halfSize(item)[0] * 2));
+  $("words").value = "";
+  $("words").blur(); // closes the phone keyboard
+});
+
+$("undo").addEventListener("click", () => {
+  if (!past.length) return;
+  items = JSON.parse(past.pop());
+  selected = -1;
+  $("undo").disabled = !past.length;
+  redraw();
+});
+
+/* ---------- Save ---------- */
 async function savePhoto() {
-  if (!photoBlob) return;
+  const canvas = document.createElement("canvas");
+  canvas.width = PAGE_W;
+  canvas.height = PAGE_H;
+  drawPage(canvas.getContext("2d"), false); // same drawing, without the selection box
+  const blob = await new Promise((resolve) => canvas.toBlob(resolve, "image/jpeg", 0.94));
+  if (!blob) return alert("The photo couldn't be saved. Please try again.");
   const name = `photobooth-${Date.now()}.jpg`;
-  const file = new File([photoBlob], name, { type: "image/jpeg" });
+  const file = new File([blob], name, { type: "image/jpeg" });
   // On phones the share sheet can save straight to the photo library.
   if (matchMedia("(pointer: coarse)").matches && navigator.canShare?.({ files: [file] })) {
     try {
-      await navigator.share({ files: [file] });
-      return;
+      return await navigator.share({ files: [file] });
     } catch (err) {
       if (err.name === "AbortError") return; // the user closed the sheet
     }
   }
   const link = document.createElement("a");
-  link.href = photoUrl;
+  link.href = URL.createObjectURL(blob);
   link.download = name;
   link.click();
+  setTimeout(() => URL.revokeObjectURL(link.href), 60000);
 }
 
-for (const [name, style] of Object.entries(FRAMES)) {
-  const button = document.createElement("button");
-  button.textContent = name;
-  button.setAttribute("aria-pressed", style === frame);
-  button.addEventListener("click", () => {
-    frame = style;
-    for (const b of $("frames").children) b.setAttribute("aria-pressed", b === button);
-    drawFrame();
-  });
-  $("frames").append(button);
-}
-
-$("caption").value = new Date().toLocaleDateString("en-GB", { day: "numeric", month: "short", year: "numeric" });
-$("caption").addEventListener("input", drawFrame);
-$("save").addEventListener("click", savePhoto);
-$("retake").addEventListener("click", () => { $("result").hidden = true; });
-$("mode").addEventListener("click", () => {
-  shotCount = shotCount === 4 ? 1 : 4;
-  $("mode").textContent = shotCount === 4 ? "4 photos" : "1 photo";
-});
-$("start").addEventListener("click", startCamera);
-$("shutter").addEventListener("click", () => (shooting ? cancelShooting() : runBooth()));
+/* ---------- Buttons ---------- */
+$("open").addEventListener("click", startCamera);
 $("torch").addEventListener("click", toggleTorch);
+$("shutter").addEventListener("click", () => (shooting ? cancelShooting() : runBooth()));
 $("flip").addEventListener("click", () => {
   facing = facing === "user" ? "environment" : "user";
   startCamera();
+});
+$("exit").addEventListener("click", () => { stopCamera(); showScreen("start"); });
+$("retake").addEventListener("click", () => {
+  if (past.length && !confirm("Retake all four photos? Your decorations will be lost.")) return;
+  shots = [];
+  startCamera();
+});
+$("save").addEventListener("click", savePhoto);
+$("edit").addEventListener("click", (event) => {
+  const action = event.target.dataset.edit;
+  if (action) edit(action);
 });
 </script>
 </body>
