@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="theme-color" content="#d9ecf7">
 <title>Photobooth</title>
-<link rel="stylesheet" href="style.css?v=8">
+<link rel="stylesheet" href="style.css?v=9">
 </head>
 <body>
 
@@ -373,10 +373,17 @@ const SHAPES = {
   Candy: { parts: [...path("M-16 0L-48 -22Q-40 0 -48 22Z", "M16 0L48 -22Q40 0 48 22Z"), ...circles([0, 0, 25])] },
 };
 
+// Blends a "#rrggbb" colour towards white (255) or black (0).
+function tint(hex, target, amount) {
+  const parts = [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16));
+  return `rgb(${parts.map((v) => Math.round(v + (target - v) * amount)).join(",")})`;
+}
+
 function drawSticker(ctx, shape, fill) {
   const { parts, middle } = SHAPES[shape];
   ctx.lineJoin = "round";
-  // White cut-out edge first, then colour, then a small shine on top.
+  // White cut-out edge first, then colour: light at the top and dark at the
+  // bottom, so it looks like puffy vinyl.
   ctx.save();
   ctx.shadowColor = "#3a223055";
   ctx.shadowBlur = 8;
@@ -385,7 +392,11 @@ function drawSticker(ctx, shape, fill) {
   ctx.lineWidth = 14;
   for (const p of parts) ctx.stroke(p);
   ctx.restore();
-  ctx.fillStyle = fill;
+  const shade = ctx.createLinearGradient(0, -46, 0, 46);
+  shade.addColorStop(0, tint(fill, 255, 0.45));
+  shade.addColorStop(0.45, fill);
+  shade.addColorStop(1, tint(fill, 0, 0.18));
+  ctx.fillStyle = shade;
   for (const p of parts) ctx.fill(p);
   if (middle) {
     ctx.fillStyle = "#fff8dc";
