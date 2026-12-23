@@ -5,113 +5,14 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="theme-color" content="#d9ecf7">
 <title>Photobooth</title>
-<style>
-  :root {
-    --sky: #d9ecf7; --check: #c3e0f1; --cream: #fffaf0;
-    --cherry: #cf2f4a; --ink: #3a2230; --line: #e6d8c8;
-  }
-  * { box-sizing: border-box; margin: 0; }
-  [hidden] { display: none !important; }
-  body {
-    height: 100vh; height: 100dvh; overflow: hidden; color: var(--ink);
-    font: 16px/1.45 ui-rounded, "Arial Rounded MT Bold", "Nunito", system-ui, sans-serif;
-    /* Two half-transparent stripes crossing each other make gingham. */
-    background:
-      repeating-linear-gradient(0deg, #a9d3eb66 0 20px, transparent 20px 40px),
-      repeating-linear-gradient(90deg, #a9d3eb66 0 20px, transparent 20px 40px),
-      var(--sky);
-  }
-  .screen {
-    height: 100%; display: flex; flex-direction: column;
-    padding: env(safe-area-inset-top) 0 env(safe-area-inset-bottom);
-  }
-  button, input {
-    min-height: 44px; padding: 0 16px; border-radius: 22px;
-    border: 2px solid var(--line); background: var(--cream);
-    color: inherit; font: inherit;
-  }
-  button { cursor: pointer; }
-  button:disabled { opacity: .45; cursor: default; }
-  button[aria-pressed="true"], button[aria-selected="true"], .main {
-    background: var(--cherry); border-color: var(--cherry); color: #fff;
-  }
-  .main { font-weight: 700; }
-  :focus-visible { outline: 3px solid var(--ink); outline-offset: 2px; }
-
-  /* Start */
-  #start { align-items: center; justify-content: center; gap: 20px; padding: 24px; text-align: center; }
-  #start h1 { font-size: clamp(44px, 13vw, 76px); line-height: 1; color: var(--cherry); }
-  #start p { max-width: 32ch; background: var(--cream); padding: 10px 16px; border-radius: 14px; }
-  #sample {
-    width: 150px; aspect-ratio: 3 / 4; padding: 6px 6px 22px; background: #fff;
-    display: grid; grid-template-columns: 1fr 1fr; gap: 5px;
-    transform: rotate(-4deg); box-shadow: 0 8px 20px #3a223033;
-  }
-  #sample i { background: var(--check); }
-  #open { min-height: 54px; padding: 0 30px; border-radius: 27px; font-size: 18px; }
-
-  /* Camera */
-  #stage { position: relative; flex: 1; min-height: 0; margin: 12px; display: grid; place-items: center; container-type: size; }
-  /* 4:5, the same shape as each photo in the frame, so what you see is what you get. */
-  #video {
-    width: min(100cqw, 80cqh); aspect-ratio: 4 / 5; object-fit: cover; display: block;
-    border: 8px solid #fff; background: #fff;
-  }
-  #video.mirrored { transform: scaleX(-1); }
-  #torch { position: absolute; top: 16px; right: 16px; }
-  #count {
-    position: absolute; font-size: 150px; font-weight: 700; line-height: 1;
-    color: #fff; text-shadow: 0 2px 20px #000a; pointer-events: none;
-  }
-  #blink { position: absolute; inset: 0; background: #fff; opacity: 0; pointer-events: none; }
-  #notice {
-    position: absolute; left: 16px; right: 16px; bottom: 16px; padding: 10px 14px;
-    border-radius: 14px; background: var(--cream); text-align: center;
-  }
-  #slots { display: flex; justify-content: center; gap: 8px; }
-  #slots div { width: 44px; height: 55px; background: #ffffffb0; border: 3px solid #fff; }
-  #slots canvas { width: 100%; height: 100%; display: block; }
-  #controls { display: grid; grid-template-columns: 1fr auto 1fr; align-items: center; padding: 14px 16px 18px; }
-  #shutter { width: 72px; height: 72px; padding: 0; border-radius: 50%; border: 6px solid #fff; background: var(--cherry); }
-  #shutter.shooting { background: var(--ink); }
-  #flip { justify-self: end; }
-  #exit { justify-self: start; }
-
-  /* Decorate */
-  .bar { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 10px 12px; }
-  #work { flex: 1; min-height: 0; display: flex; flex-direction: column; }
-  #board { flex: 1; min-height: 0; margin: 4px 12px 10px; display: grid; place-items: center; container-type: size; }
-  #page {
-    width: min(100cqw, 75cqh); aspect-ratio: 3 / 4; display: block; background: #fff;
-    box-shadow: 0 6px 18px #3a223033; touch-action: none;
-  }
-  #tray { background: var(--cream); padding: 10px 12px; display: flex; flex-direction: column; gap: 10px; }
-  .row { display: flex; gap: 8px; justify-content: center; align-items: center; }
-  #tools button { flex: 1; max-width: 120px; }
-  #colors { gap: 6px; }
-  #colors button { flex: 0 1 34px; aspect-ratio: 1; min-height: 0; padding: 0; border-radius: 50%; border: 3px solid #fff; box-shadow: 0 0 0 1px var(--line); }
-  #colors button[aria-pressed="true"] { box-shadow: 0 0 0 3px var(--ink); }
-  .panel { min-height: 60px; }
-  #stickers { overflow-x: auto; justify-content: safe center; }
-  #stickers button { flex: none; width: 58px; height: 58px; padding: 4px; border-radius: 14px; background: #fff; }
-  #stickers canvas { width: 100%; height: 100%; display: block; }
-  #words { flex: 1; min-width: 0; max-width: 300px; background: #fff; }
-  #edit button { width: 48px; padding: 0; font-size: 20px; }
-  #edit #remove { width: auto; padding: 0 14px; font-size: 16px; }
-
-  @media (min-width: 800px) {
-    #work { flex-direction: row; }
-    #tray { width: 330px; padding: 18px; gap: 18px; margin: 4px 12px 12px 0; border-radius: 18px; }
-    #stickers { flex-wrap: wrap; }
-  }
-</style>
+<link rel="stylesheet" href="style.css">
 </head>
 <body>
 
 <section id="start" class="screen">
-  <div id="sample" aria-hidden="true"><i></i><i></i><i></i><i></i></div>
+  <div id="sample" aria-hidden="true"><i></i><i></i><i></i></div>
   <h1>Photobooth</h1>
-  <p id="message" role="status">Four photos, one white frame. Everything stays on this device.</p>
+  <p id="message" role="status">Three photos, one white frame. Everything stays on this device.</p>
   <button id="open" class="main">Open camera</button>
 </section>
 
@@ -124,7 +25,7 @@
     <div id="blink"></div>
     <p id="notice" role="status" hidden></p>
   </div>
-  <div id="slots" aria-hidden="true"><div></div><div></div><div></div><div></div></div>
+  <div id="slots" aria-hidden="true"></div>
   <div id="controls">
     <button id="exit">Back</button>
     <button id="shutter" aria-label="Start countdown"></button>
@@ -140,7 +41,7 @@
   </div>
   <div id="work">
     <div id="board">
-      <canvas id="page" width="1200" height="1600" tabindex="0"
+      <canvas id="page" tabindex="0"
         aria-label="Your framed photos. Arrow keys move the selected sticker, Delete removes it."></canvas>
     </div>
     <div id="tray">
@@ -176,11 +77,18 @@ function showScreen(name) {
 }
 
 /* ---------- The white frame (pixels in the final image) ---------- */
-const PAGE_W = 1200, PAGE_H = 1600;
-const MARGIN = 44, GAP = 40;
-const SHOT_W = (PAGE_W - MARGIN * 2 - GAP) / 2; // 536
-const SHOT_H = SHOT_W * 5 / 4;                  // 670
-const SHOTS = 4;
+const SHOTS = 3;
+const SHOT_W = 1000, SHOT_H = 750; // each photo, 4:3
+const MARGIN = 60, GAP = 40, BOTTOM = 190;
+const PAGE_W = SHOT_W + MARGIN * 2;
+const PAGE_H = MARGIN + SHOTS * SHOT_H + (SHOTS - 1) * GAP + BOTTOM;
+
+// Share the shapes with style.css, so the sizes only live here.
+document.documentElement.style.setProperty("--shot-ratio", SHOT_W / SHOT_H);
+document.documentElement.style.setProperty("--page-ratio", PAGE_W / PAGE_H);
+$("page").width = PAGE_W;
+$("page").height = PAGE_H;
+$("slots").append(...Array.from({ length: SHOTS }, () => document.createElement("div")));
 
 /* ---------- Camera ---------- */
 const video = $("video");
@@ -275,7 +183,7 @@ async function toggleTorch() {
   }
 }
 
-/* ---------- Taking four photos ---------- */
+/* ---------- Taking the photos ---------- */
 function setShooting(on) {
   shooting = on;
   $("shutter").classList.toggle("shooting", on);
@@ -322,7 +230,7 @@ async function runBooth() {
   openDecorate();
 }
 
-// Copies the current video frame, cropped to 4:5 around the centre.
+// Copies the current video frame, cropped to the photo shape around the centre.
 function grabShot() {
   const canvas = document.createElement("canvas");
   canvas.width = SHOT_W;
@@ -418,8 +326,7 @@ function drawPage(ctx, showSelection) {
   ctx.fillStyle = "#fff";
   ctx.fillRect(0, 0, PAGE_W, PAGE_H);
   shots.forEach((shot, i) => {
-    const column = i % 2, row = Math.floor(i / 2);
-    ctx.drawImage(shot, MARGIN + column * (SHOT_W + GAP), MARGIN + row * (SHOT_H + GAP));
+    ctx.drawImage(shot, MARGIN, MARGIN + i * (SHOT_H + GAP));
   });
   items.forEach((item, i) => {
     ctx.save();
@@ -497,7 +404,7 @@ function addItem(item) {
 
 function openDecorate() {
   const date = new Date().toLocaleDateString("en-GB", { day: "numeric", month: "short", year: "numeric" });
-  items = [{ kind: "text", text: date, x: PAGE_W / 2, y: PAGE_H - 88, angle: 0, scale: 0.6, color: COLORS.Ink }];
+  items = [{ kind: "text", text: date, x: PAGE_W / 2, y: PAGE_H - BOTTOM / 2, angle: 0, scale: 0.6, color: COLORS.Ink }];
   past = [];
   selected = -1;
   $("undo").disabled = true;
@@ -708,7 +615,7 @@ $("flip").addEventListener("click", () => {
 });
 $("exit").addEventListener("click", () => { stopCamera(); showScreen("start"); });
 $("retake").addEventListener("click", () => {
-  if (past.length && !confirm("Retake all four photos? Your decorations will be lost.")) return;
+  if (past.length && !confirm("Retake all the photos? Your decorations will be lost.")) return;
   shots = [];
   startCamera();
 });
