@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="theme-color" content="#d9ecf7">
 <title>Photobooth</title>
-<link rel="stylesheet" href="style.css">
+<link rel="stylesheet" href="style.css?v=7">
 </head>
 <body>
 
@@ -31,6 +31,15 @@
     <button id="shutter" aria-label="Start countdown"></button>
     <button id="flip">Flip</button>
   </div>
+</section>
+
+<section id="printing" class="screen" hidden>
+  <p id="printStatus" role="status"></p>
+  <div id="slot"></div>
+  <div id="tunnel">
+    <canvas id="strip" role="img" aria-label="Your printed photo strip"></canvas>
+  </div>
+  <div class="bar"><button id="next" class="main">Skip</button></div>
 </section>
 
 <section id="decorate" class="screen" hidden>
@@ -73,7 +82,7 @@ const $ = (id) => document.getElementById(id);
 const wait = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
 
 function showScreen(name) {
-  for (const id of ["start", "camera", "decorate"]) $(id).hidden = id !== name;
+  for (const id of ["start", "camera", "printing", "decorate"]) $(id).hidden = id !== name;
 }
 
 /* ---------- The white frame (pixels in the final image) ---------- */
@@ -86,8 +95,10 @@ const PAGE_H = MARGIN + SHOTS * SHOT_H + (SHOTS - 1) * GAP + BOTTOM;
 // Share the shapes with style.css, so the sizes only live here.
 document.documentElement.style.setProperty("--shot-ratio", SHOT_W / SHOT_H);
 document.documentElement.style.setProperty("--page-ratio", PAGE_W / PAGE_H);
-$("page").width = PAGE_W;
-$("page").height = PAGE_H;
+for (const id of ["page", "strip"]) {
+  $(id).width = PAGE_W;
+  $(id).height = PAGE_H;
+}
 $("slots").append(...Array.from({ length: SHOTS }, () => document.createElement("div")));
 
 /* ---------- Camera ---------- */
@@ -227,6 +238,39 @@ async function runBooth() {
   }
   setShooting(false);
   stopCamera();
+  resetPage();
+  printStrip();
+}
+
+/* ---------- Printing ---------- */
+async function printStrip() {
+  const strip = $("strip");
+  drawPage(strip.getContext("2d"), false);
+  $("printStatus").textContent = "Printing...";
+  $("next").textContent = "Skip";
+  showScreen("printing");
+
+  if (!matchMedia("(prefers-reduced-motion: reduce)").matches) {
+    // The strip starts fully above the slot (-100%) and slides down to 0%.
+    // Each photo is one push followed by a short pause, like a real printer.
+    const frames = [];
+    for (let i = 0; i <= SHOTS; i++) {
+      const transform = `translateY(${-100 + (100 * i) / SHOTS}%)`;
+      frames.push({ transform, offset: i / SHOTS, easing: "ease-in-out" });
+      if (i < SHOTS) frames.push({ transform, offset: (i + 0.25) / SHOTS, easing: "ease-in-out" });
+    }
+    try {
+      await strip.animate(frames, { duration: SHOTS * 1300 }).finished;
+    } catch {
+      return; // skipped
+    }
+  }
+  $("printStatus").textContent = "Your photos are ready!";
+  $("next").textContent = "Decorate";
+}
+
+function leavePrinting() {
+  for (const animation of $("strip").getAnimations()) animation.cancel();
   openDecorate();
 }
 
@@ -402,12 +446,16 @@ function addItem(item) {
   redraw();
 }
 
-function openDecorate() {
+// A fresh page: just the photos and today's date.
+function resetPage() {
   const date = new Date().toLocaleDateString("en-GB", { day: "numeric", month: "short", year: "numeric" });
   items = [{ kind: "text", text: date, x: PAGE_W / 2, y: PAGE_H - BOTTOM / 2, angle: 0, scale: 0.6, color: COLORS.Ink }];
   past = [];
   selected = -1;
   $("undo").disabled = true;
+}
+
+function openDecorate() {
   showScreen("decorate");
   redraw();
 }
@@ -619,6 +667,7 @@ $("retake").addEventListener("click", () => {
   shots = [];
   startCamera();
 });
+$("next").addEventListener("click", leavePrinting);
 $("save").addEventListener("click", savePhoto);
 $("edit").addEventListener("click", (event) => {
   const action = event.target.dataset.edit;
