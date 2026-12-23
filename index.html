@@ -44,6 +44,8 @@
     background: #fff; border: 5px solid #101312; box-shadow: 0 0 0 3px #fff;
   }
   #flip { justify-self: end; }
+  #torch { position: absolute; top: calc(16px + env(safe-area-inset-top)); right: 16px; }
+  #torch[aria-pressed="true"] { background: #ffd24a; color: #1a1605; }
   #result { display: flex; align-items: center; gap: 10px; }
   #result img { width: 48px; height: 48px; object-fit: cover; border-radius: 8px; }
   .save { padding: 0 14px; }
@@ -53,6 +55,7 @@
 <main>
   <!-- playsinline: stops iPhone Safari from opening the video fullscreen -->
   <video id="video" autoplay playsinline muted></video>
+  <button id="torch" aria-pressed="false" hidden>Flash</button>
   <div id="intro">
     <p id="message" role="status">Your browser will ask for permission. Photos stay on this device.</p>
     <button id="start">Open camera</button>
@@ -90,10 +93,34 @@ function setReady(ready) {
   $("flip").disabled = !ready;
 }
 
+function showTorch(on) {
+  $("torch").setAttribute("aria-pressed", on);
+}
+
+async function toggleTorch() {
+  const track = stream?.getVideoTracks()[0];
+  if (!track) return;
+  const on = $("torch").getAttribute("aria-pressed") !== "true";
+  $("torch").disabled = true;
+  try {
+    // The light belongs to the camera track, so it's switched on as a track setting.
+    await track.applyConstraints({ advanced: [{ torch: on }] });
+    showTorch(on);
+  } catch (err) {
+    console.error("Flash failed:", err);
+    $("torch").hidden = true; // the device reported a flash but refused to use it
+  } finally {
+    $("torch").disabled = false;
+  }
+}
+
 function stopCamera() {
   if (stream) stream.getTracks().forEach((track) => track.stop());
   stream = null;
   video.srcObject = null;
+  // Stopping the track also turns the light off.
+  $("torch").hidden = true;
+  showTorch(false);
 }
 
 async function startCamera() {
@@ -129,6 +156,8 @@ async function startCamera() {
     video.srcObject = stream;
     await video.play();
     setReady(true);
+    // Only show the button if this camera has a light (front cameras usually don't).
+    $("torch").hidden = !track.getCapabilities?.().torch;
   } catch (err) {
     stopCamera();
     $("message").textContent = ERRORS[err.name] || err.message;
@@ -165,6 +194,7 @@ function takePhoto() {
 
 $("start").addEventListener("click", startCamera);
 $("shutter").addEventListener("click", takePhoto);
+$("torch").addEventListener("click", toggleTorch);
 $("flip").addEventListener("click", () => {
   facing = facing === "user" ? "environment" : "user";
   startCamera();
