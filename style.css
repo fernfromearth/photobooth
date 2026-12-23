@@ -70,6 +70,22 @@ button[aria-pressed="true"], button[aria-selected="true"], .main {
 #flip { justify-self: end; }
 #exit { justify-self: start; }
 
+/* Printing */
+#printing { align-items: center; }
+#printStatus { padding: 20px 0 14px; font-size: 22px; font-weight: 700; color: var(--cherry); }
+#slot {
+  position: relative; flex: none; width: min(88%, 420px); height: 26px;
+  border-radius: 13px; border: 8px solid var(--cherry); background: var(--ink);
+}
+/* Hides the part of the strip that is still "inside" the printer.
+   The negative margin tucks its top edge into the middle of the slot. */
+#tunnel {
+  position: relative; flex: 1; min-height: 0; width: 100%; margin-top: -13px; overflow: hidden;
+  display: grid; justify-items: center; container-type: size;
+}
+#strip { width: min(76cqw, 97cqh * var(--page-ratio)); aspect-ratio: var(--page-ratio); display: block; box-shadow: 0 6px 18px #3a223033; }
+#next { min-width: 150px; }
+
 /* Decorate */
 .bar { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 10px 12px; }
 #work { flex: 1; min-height: 0; display: flex; flex-direction: column; }
