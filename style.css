@@ -55,19 +55,33 @@ button[aria-pressed="true"], button[aria-selected="true"] {
   display: grid; gap: 5px;
   transform: rotate(-4deg); box-shadow: var(--paper);
 }
-#sample i { background: var(--check); aspect-ratio: var(--shot-ratio); }
-#open { min-height: 54px; padding: 0 30px; border-radius: 27px; font-size: 18px; }
+#sample i { background: var(--check); aspect-ratio: 4 / 3; }
+#begin { min-height: 54px; padding: 0 30px; border-radius: 27px; font-size: 18px; }
+
+/* Choose a frame */
+#big { flex: 1; min-height: 0; margin: 0 12px 8px; display: grid; place-items: center; container-type: size; }
+#bigFrame { width: min(100cqw, 98cqh * var(--page-ratio)); display: block; box-shadow: var(--paper); }
+#message { margin: 0 16px 8px; padding: 10px 14px; border-radius: 14px; background: var(--cream); text-align: center; }
+#choices { padding: 8px 12px; }
+#choices button { display: flex; flex-direction: column; align-items: center; gap: 6px; width: 104px; padding: 8px 4px; border-radius: 16px; }
+#choices canvas { height: 92px; display: block; }
 
 /* Camera */
 #stage { position: relative; flex: 1; min-height: 0; margin: 12px; display: grid; place-items: center; container-type: size; }
 /* Same shape as each photo in the frame, so what you see is what you get.
-   --shot-ratio and --page-ratio are set at the top of the script. */
+   --shot-ratio and --page-ratio are set by the script when the frame changes. */
+#video, #overlay { grid-area: 1 / 1; box-sizing: content-box; }
 #video {
-  width: min(100cqw, 100cqh * var(--shot-ratio)); aspect-ratio: var(--shot-ratio); object-fit: cover; display: block;
+  width: min(100cqw - 24px, (100cqh - 28px) * var(--shot-ratio)); aspect-ratio: var(--shot-ratio); object-fit: cover; display: block;
   /* An enamel bezel around the screen. */
   border: 12px solid transparent; border-radius: 18px;
   background: linear-gradient(#222, #222) padding-box, var(--enamel) border-box;
   box-shadow: 0 0 0 1px var(--line), 0 4px 0 #cdb89f, 0 12px 22px #3a223045;
+}
+/* The piece of frame around the hole, lying exactly on top of the video. */
+#overlay {
+  position: relative; pointer-events: none; border-radius: 6px;
+  width: min(100cqw - 24px, (100cqh - 28px) * var(--shot-ratio));
 }
 #video.mirrored { transform: scaleX(-1); }
 #torch { position: absolute; top: 16px; right: 16px; }
@@ -80,9 +94,9 @@ button[aria-pressed="true"], button[aria-selected="true"] {
   position: absolute; left: 16px; right: 16px; bottom: 16px; padding: 10px 14px;
   border-radius: 14px; background: var(--cream); text-align: center;
 }
-#slots { display: flex; justify-content: center; gap: 8px; }
-#slots div { width: 72px; aspect-ratio: var(--shot-ratio); background: #b9d3e1; border: 3px solid #fff; box-shadow: inset 0 2px 5px #3a223066, 0 2px 4px #3a223033; }
-#slots canvas { width: 100%; height: 100%; display: block; }
+#slots { display: flex; justify-content: center; align-items: center; gap: 8px; padding: 0 16px; }
+#slots div { flex: 0 1 72px; aspect-ratio: 4 / 3; background: #b9d3e1; border: 3px solid #fff; box-shadow: inset 0 2px 5px #3a223066, 0 2px 4px #3a223033; }
+#slots canvas { width: 100%; height: 100%; object-fit: cover; display: block; }
 #controls { display: grid; grid-template-columns: 1fr auto 1fr; align-items: center; padding: 14px 16px 18px; }
 #shutter { width: 72px; height: 72px; padding: 0; border-radius: 50%; 
   /* Two backgrounds: the red dome inside, the chrome ring under the border. */
@@ -102,11 +116,15 @@ button[aria-pressed="true"], button[aria-selected="true"] {
 .heading { text-align: center; }
 #proofs {
   flex: 1; min-height: 0; margin: 0 12px; container-type: size;
-  display: grid; gap: 10px; justify-content: center; align-content: center;
+  display: grid; gap: 10px 14px; place-content: center; place-items: center;
+  grid-template-columns: repeat(var(--columns), auto);
 }
 #proofs div {
-  position: relative; border: 6px solid #fff; aspect-ratio: var(--shot-ratio); box-shadow: var(--paper);
-  width: min(100cqw, (100cqh - 10px * (var(--shots) - 1)) / var(--shots) * var(--shot-ratio));
+  position: relative; border: 6px solid #fff; aspect-ratio: var(--ratio); box-shadow: var(--paper);
+  width: min(
+    (100cqw - 14px * (var(--columns) - 1)) / var(--columns),
+    (100cqh - 10px * (var(--rows) - 1)) / var(--rows) * var(--ratio)
+  );
 }
 #proofs div:nth-child(odd) { transform: rotate(-.8deg); }
 #proofs div:nth-child(even) { transform: rotate(.9deg); }
