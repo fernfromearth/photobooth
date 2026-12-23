@@ -1,0 +1,174 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Camera</title>
+<style>
+  * { box-sizing: border-box; margin: 0; }
+  [hidden] { display: none !important; }
+  body {
+    height: 100vh; height: 100dvh;
+    display: flex; flex-direction: column;
+    background: #101312; color: #eef2ef;
+    font: 16px/1.5 system-ui, sans-serif;
+  }
+  main { position: relative; flex: 1; min-height: 0; background: #000; }
+  video { width: 100%; height: 100%; object-fit: contain; display: block; }
+  video.mirrored { transform: scaleX(-1); }
+
+  #intro {
+    position: absolute; inset: 0; padding: 24px;
+    display: flex; flex-direction: column; align-items: center; justify-content: center;
+    gap: 16px; text-align: center; background: #101312;
+  }
+  #message { max-width: 34ch; color: #b9c4bd; }
+
+  button, .save {
+    min-height: 48px; padding: 0 20px;
+    display: inline-flex; align-items: center; justify-content: center;
+    border: 0; border-radius: 24px;
+    background: #29302c; color: inherit; font: inherit; text-decoration: none;
+    cursor: pointer;
+  }
+  button:disabled { opacity: .4; cursor: default; }
+  :focus-visible { outline: 3px solid #ffd24a; outline-offset: 3px; }
+  #start { background: #ffd24a; color: #1a1605; font-weight: 600; }
+
+  footer {
+    display: grid; grid-template-columns: 1fr auto 1fr; align-items: center; gap: 12px;
+    padding: 16px 16px calc(16px + env(safe-area-inset-bottom));
+  }
+  #shutter {
+    width: 72px; height: 72px; padding: 0; border-radius: 50%;
+    background: #fff; border: 5px solid #101312; box-shadow: 0 0 0 3px #fff;
+  }
+  #flip { justify-self: end; }
+  #result { display: flex; align-items: center; gap: 10px; }
+  #result img { width: 48px; height: 48px; object-fit: cover; border-radius: 8px; }
+  .save { padding: 0 14px; }
+</style>
+</head>
+<body>
+<main>
+  <!-- playsinline: stops iPhone Safari from opening the video fullscreen -->
+  <video id="video" autoplay playsinline muted></video>
+  <div id="intro">
+    <p id="message" role="status">Your browser will ask for permission. Photos stay on this device.</p>
+    <button id="start">Open camera</button>
+  </div>
+</main>
+
+<footer>
+  <div>
+    <div id="result" hidden>
+      <img id="thumb" alt="Last photo taken">
+      <a id="save" class="save">Save</a>
+    </div>
+  </div>
+  <button id="shutter" aria-label="Take photo" disabled></button>
+  <button id="flip" disabled>Flip</button>
+</footer>
+
+<script>
+const $ = (id) => document.getElementById(id);
+const video = $("video");
+
+let stream = null;          // the live camera feed, or null when it is off
+let facing = "environment"; // "environment" = rear camera, "user" = front
+let photoUrl = null;
+
+const ERRORS = {
+  NotAllowedError: "Camera access was blocked. Allow it in your browser's site settings, then try again.",
+  NotFoundError: "No camera was found on this device.",
+  NotReadableError: "The camera couldn't start. Another app may be using it.",
+};
+
+function setReady(ready) {
+  $("intro").hidden = ready;
+  $("shutter").disabled = !ready;
+  $("flip").disabled = !ready;
+}
+
+function stopCamera() {
+  if (stream) stream.getTracks().forEach((track) => track.stop());
+  stream = null;
+  video.srcObject = null;
+}
+
+async function startCamera() {
+  $("start").disabled = true;
+  $("shutter").disabled = true;
+  $("flip").disabled = true;
+  // Many phones can't run two cameras at once, so release the old one first.
+  stopCamera();
+
+  try {
+    // mediaDevices is undefined unless the page is on HTTPS or localhost.
+    if (!navigator.mediaDevices) {
+      throw new Error("The camera needs HTTPS or localhost. Check this page's address.");
+    }
+    stream = await navigator.mediaDevices.getUserMedia({
+      // A preference, not a requirement: laptops fall back to their only camera.
+      video: { facingMode: facing, width: { ideal: 1920 }, height: { ideal: 1080 } },
+      audio: false,
+    });
+
+    const track = stream.getVideoTracks()[0];
+    // Fires if permission is revoked or the camera is unplugged.
+    track.addEventListener("ended", () => {
+      stopCamera();
+      $("message").textContent = "The camera stopped.";
+      setReady(false);
+    });
+
+    // Mirror only the front camera, so it behaves like a mirror.
+    const actual = track.getSettings().facingMode || facing;
+    video.classList.toggle("mirrored", actual === "user");
+
+    video.srcObject = stream;
+    await video.play();
+    setReady(true);
+  } catch (err) {
+    stopCamera();
+    $("message").textContent = ERRORS[err.name] || err.message;
+    setReady(false);
+  } finally {
+    $("start").disabled = false;
+  }
+}
+
+function takePhoto() {
+  if (!video.videoWidth) return; // no frame has arrived yet
+  const canvas = document.createElement("canvas");
+  canvas.width = video.videoWidth;
+  canvas.height = video.videoHeight;
+  const ctx = canvas.getContext("2d");
+
+  // CSS mirroring doesn't affect canvas, so repeat it here to match the preview.
+  if (video.classList.contains("mirrored")) {
+    ctx.translate(canvas.width, 0);
+    ctx.scale(-1, 1);
+  }
+  ctx.drawImage(video, 0, 0);
+
+  canvas.toBlob((blob) => {
+    if (!blob) return;
+    if (photoUrl) URL.revokeObjectURL(photoUrl); // free the previous photo
+    photoUrl = URL.createObjectURL(blob);
+    $("thumb").src = photoUrl;
+    $("save").href = photoUrl;
+    $("save").download = `photo-${Date.now()}.jpg`;
+    $("result").hidden = false;
+  }, "image/jpeg", 0.92);
+}
+
+$("start").addEventListener("click", startCamera);
+$("shutter").addEventListener("click", takePhoto);
+$("flip").addEventListener("click", () => {
+  facing = facing === "user" ? "environment" : "user";
+  startCamera();
+});
+</script>
+</body>
+</html>
