@@ -70,9 +70,22 @@ button[aria-pressed="true"], button[aria-selected="true"], .main {
 #flip { justify-self: end; }
 #exit { justify-self: start; }
 
+/* Check the photos */
+.heading { text-align: center; }
+#proofs {
+  flex: 1; min-height: 0; margin: 0 12px; container-type: size;
+  display: grid; gap: 10px; justify-content: center; align-content: center;
+}
+#proofs div {
+  position: relative; border: 6px solid #fff; aspect-ratio: var(--shot-ratio);
+  width: min(100cqw, (100cqh - 10px * (var(--shots) - 1)) / var(--shots) * var(--shot-ratio));
+}
+#proofs canvas { width: 100%; height: 100%; display: block; }
+#proofs button { position: absolute; right: 8px; bottom: 8px; }
+
 /* Printing */
 #printing { align-items: center; }
-#printStatus { padding: 20px 0 14px; font-size: 22px; font-weight: 700; color: var(--cherry); }
+.heading { padding: 20px 0 14px; font-size: 22px; font-weight: 700; color: var(--cherry); }
 #slot {
   position: relative; flex: none; width: min(88%, 420px); height: 26px;
   border-radius: 13px; border: 8px solid var(--cherry); background: var(--ink);
