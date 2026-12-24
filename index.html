@@ -32,6 +32,7 @@
     <!-- playsinline: stops iPhone Safari from opening the video fullscreen -->
     <video id="video" autoplay playsinline muted></video>
     <canvas id="overlay" aria-hidden="true"></canvas>
+    <button id="sound" aria-pressed="true" style="position: absolute; top: 16px; left: 16px">Sound</button>
     <button id="torch" aria-pressed="false">Flash</button>
     <div id="count" aria-live="assertive"></div>
     <div id="blink"></div>
@@ -277,6 +278,115 @@ for (const f of FRAMES) {
   image.src = encodeURI(f.file); // spaces become %20
 }
 
+/* ---------- Sounds ----------
+   Made in code, so there are no sound files. A "gain" is a volume knob:
+   each sound turns it up quickly and then lets it fade. */
+let audio = null;
+let soundOn = true;
+let printerSound = null; // volume knob of the printer, so Skip can silence it
+
+// Phones only allow sound after a tap, so every tap makes sure it is awake.
+document.addEventListener("click", () => {
+  const Audio = window.AudioContext || window.webkitAudioContext;
+  if (!Audio) return;
+  audio ??= new Audio();
+  if (audio.state !== "running") audio.resume().catch(() => {});
+}, true);
+
+function volume(start, loud, length, output = audio.destination) {
+  const gain = audio.createGain();
+  gain.gain.setValueAtTime(0.0001, start);
+  gain.gain.exponentialRampToValueAtTime(loud, start + 0.004);
+  gain.gain.exponentialRampToValueAtTime(0.0001, start + length);
+  gain.connect(output);
+  return gain;
+}
+
+function tone(type, pitch, start, length, output) {
+  const wave = audio.createOscillator();
+  wave.type = type;
+  wave.frequency.value = pitch;
+  wave.connect(output);
+  wave.start(start);
+  wave.stop(start + length);
+  return wave;
+}
+
+// Hiss (random numbers) through a filter that keeps only one pitch area.
+function noise(pitch, sharpness, start, length, output) {
+  const buffer = audio.createBuffer(1, Math.ceil(audio.sampleRate * length), audio.sampleRate);
+  const data = buffer.getChannelData(0);
+  for (let i = 0; i < data.length; i++) data[i] = Math.random() * 2 - 1;
+  const source = audio.createBufferSource();
+  source.buffer = buffer;
+  const filter = audio.createBiquadFilter();
+  filter.type = "bandpass";
+  filter.frequency.value = pitch;
+  filter.Q.value = sharpness;
+  source.connect(filter).connect(output);
+  source.start(start);
+}
+
+const canPlay = () => soundOn && audio;
+
+function playBeep() {
+  if (!canPlay()) return;
+  const now = audio.currentTime;
+  tone("sine", 880, now, 0.14, volume(now, 0.25, 0.13));
+}
+
+// "Ka-chick": the shutter opens, then closes a moment later.
+function playShutter() {
+  if (!canPlay()) return;
+  const now = audio.currentTime;
+  noise(2600, 0.8, now, 0.06, volume(now, 0.9, 0.05));
+  tone("triangle", 170, now, 0.07, volume(now, 0.5, 0.06));
+  noise(3800, 0.8, now + 0.09, 0.09, volume(now + 0.09, 1, 0.08));
+  tone("triangle", 120, now + 0.09, 0.08, volume(now + 0.09, 0.4, 0.07));
+}
+
+function playDing(start) {
+  tone("sine", 1319, start, 0.9, volume(start, 0.22, 0.85));
+  tone("sine", 1976, start + 0.12, 1.2, volume(start + 0.12, 0.2, 1.1));
+}
+
+// One motor buzz for every push of the paper. Times match printStrip().
+function playPrinter(steps, stepTime, pause) {
+  if (!canPlay()) return;
+  printerSound = audio.createGain();
+  printerSound.connect(audio.destination);
+  for (let i = 0; i < steps; i++) {
+    const start = audio.currentTime + (i + pause) * stepTime;
+    const length = (1 - pause) * stepTime;
+    const motor = audio.createGain();
+    motor.gain.setValueAtTime(0, start);
+    motor.gain.linearRampToValueAtTime(0.5, start + 0.05);
+    motor.gain.setValueAtTime(0.5, start + length - 0.08);
+    motor.gain.linearRampToValueAtTime(0, start + length);
+    // Switching the volume up and down 26 times a second gives the "drrrr".
+    const rattle = audio.createGain();
+    rattle.gain.value = 0.55;
+    const depth = audio.createGain();
+    depth.gain.value = 0.45;
+    tone("square", 26, start, length, depth);
+    depth.connect(rattle.gain);
+    rattle.connect(motor).connect(printerSound);
+    noise(1900, 1.2, start, length, rattle);
+    const hum = audio.createGain();
+    hum.gain.value = 0.16;
+    hum.connect(motor);
+    // The pitch rises a little while the motor speeds up.
+    const wave = tone("sawtooth", 150, start, length, hum);
+    wave.frequency.setValueAtTime(150, start);
+    wave.frequency.linearRampToValueAtTime(215, start + 0.18);
+  }
+}
+
+function stopPrinter() {
+  printerSound?.disconnect();
+  printerSound = null;
+}
+
 /* ---------- Camera ---------- */
 const video = $("video");
 let stream = null;     // the live camera feed, or null when it is off
@@ -415,11 +525,13 @@ async function runBooth(only = -1) {
     aimAt(i);
     for (let n = 3; n > 0; n--) {
       $("count").textContent = n;
+      playBeep();
       await wait(1000);
       if (mine !== session) return; // cancelled while waiting
     }
     $("count").textContent = "";
     shots[i] = grabShot(frame.holes[i]);
+    playShutter();
     fillSlots();
     if (!matchMedia("(prefers-reduced-motion: reduce)").matches) {
       $("blink").animate([{ opacity: 0.9 }, { opacity: 0 }], 350);
@@ -479,23 +591,26 @@ async function printStrip() {
   if (!matchMedia("(prefers-reduced-motion: reduce)").matches) {
     // The strip starts fully above the slot (-100%) and slides down to 0%.
     // Each step is one push followed by a short pause, like a real printer.
-    const frames = [], steps = 3;
+    const frames = [], steps = 3, stepTime = 1300, pause = 0.25;
     for (let i = 0; i <= steps; i++) {
       const transform = `translateY(${-100 + (100 * i) / steps}%)`;
       frames.push({ transform, offset: i / steps, easing: "ease-in-out" });
-      if (i < steps) frames.push({ transform, offset: (i + 0.25) / steps, easing: "ease-in-out" });
+      if (i < steps) frames.push({ transform, offset: (i + pause) / steps, easing: "ease-in-out" });
     }
+    playPrinter(steps, stepTime / 1000, pause);
     try {
-      await strip.animate(frames, { duration: steps * 1300 }).finished;
+      await strip.animate(frames, { duration: steps * stepTime }).finished;
     } catch {
       return; // skipped
     }
   }
+  if (canPlay()) playDing(audio.currentTime);
   $("printStatus").textContent = "Your photos are ready!";
   $("next").textContent = "Decorate";
 }
 
 function leavePrinting() {
+  stopPrinter();
   for (const animation of $("strip").getAnimations()) animation.cancel();
   openDecorate();
 }
@@ -989,6 +1104,10 @@ async function savePhoto() {
 /* ---------- Buttons ---------- */
 $("open").addEventListener("click", () => { retaking = -1; startCamera(); });
 $("torch").addEventListener("click", toggleTorch);
+$("sound").addEventListener("click", () => {
+  soundOn = !soundOn;
+  $("sound").setAttribute("aria-pressed", soundOn);
+});
 $("shutter").addEventListener("click", () => {
   if (!shooting) return runBooth();
   cancelShooting();
