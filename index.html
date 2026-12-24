@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="theme-color" content="#d9ecf7">
 <title>Photobooth</title>
-<link rel="stylesheet" href="style.css?v=10">
+<link rel="stylesheet" href="style.css?v=11">
 </head>
 <body>
 
@@ -120,28 +120,51 @@ function showMessage(text) {
      scale: how much bigger the saved picture is than the PNG */
 const FRAMES = [
   {
-    name: "Denim", file: "frame 3 pic.png", scale: 3,
-    crop: { x: 399, y: 32, w: 378, h: 1131 },
+    name: "DIVIZTY", file: "DIVISTY_transparent.png", scale: 1.5,
+    crop: { x: 0, y: 0, w: 1024, h: 1536 },
     holes: [
-      { x: 588, y: 194, w: 296, h: 224 },
-      { x: 587, y: 499, w: 256, h: 236, tilt: 7 }, // degrees
-      { x: 589, y: 814, w: 300, h: 236 },
+      { x: 270, y: 244, w: 412, h: 396 },
+      { x: 768, y: 244, w: 388, h: 352 },
+      // This wing's box overlaps the star above it, so clip cuts out that corner.
+      { x: 238, y: 610, w: 434, h: 390, clip: [[21, 415], [128, 415], [128, 442], [455, 442], [455, 805], [21, 805]] },
+      { x: 785, y: 623, w: 440, h: 376 },
+      { x: 272, y: 1058, w: 374, h: 334 },
+      { x: 770, y: 1047, w: 414, h: 398 },
     ],
   },
   {
-    name: "Dots", file: "frame 6 pic.png", scale: 3,
-    crop: { x: 320, y: 201, w: 550, h: 825 },
+    name: "Photobooth", file: "Photobooth.png", scale: 2.5,
+    crop: { x: 0, y: 0, w: 512, h: 1536 },
     holes: [
-      { x: 457, y: 330, w: 232, h: 224 }, { x: 731, y: 334, w: 222, h: 184 },
-      { x: 456, y: 565, w: 224, h: 202 }, { x: 735, y: 565, w: 226, h: 202 },
-      { x: 457, y: 815, w: 222, h: 212 }, { x: 734, y: 815, w: 232, h: 224 },
+      { x: 256, y: 301, w: 400, h: 294 },
+      { x: 256, y: 675, w: 400, h: 294 },
+      { x: 256, y: 1049, w: 400, h: 294 },
     ],
   },
   {
-    name: "White", scale: 1, // no PNG: just white paper with the date
-    crop: { x: 0, y: 0, w: 1120, h: 2580 },
-    holes: [435, 1225, 2015].map((y) => ({ x: 560, y, w: 1000, h: 750 })),
-    date: { x: 560, y: 2485 },
+    name: "Pink", file: "pink.png", scale: 2,
+    crop: { x: 0, y: 0, w: 600, h: 1800 },
+    holes: [
+      { x: 294, y: 489, w: 444, h: 422 },
+      { x: 300, y: 961, w: 444, h: 422 },
+      { x: 305, y: 1432, w: 444, h: 422 },
+    ],
+  },
+  {
+    name: "White", file: "DIVISTY_white_transparent.png", scale: 1.5,
+    crop: { x: 0, y: 0, w: 1200, h: 1800 },
+    holes: [
+      { x: 317, y: 465, w: 524, h: 698 }, { x: 891, y: 465, w: 524, h: 698 },
+      { x: 317, y: 1220, w: 524, h: 698 }, { x: 891, y: 1196, w: 524, h: 698 },
+    ],
+  },
+  {
+    name: "Black", file: "DIVISTY_black_transparent.png", scale: 1.5,
+    crop: { x: 0, y: 0, w: 1200, h: 1800 },
+    holes: [
+      { x: 317, y: 465, w: 524, h: 698 }, { x: 891, y: 465, w: 524, h: 698 },
+      { x: 317, y: 1220, w: 524, h: 698 }, { x: 891, y: 1196, w: 524, h: 698 },
+    ],
   },
 ];
 
@@ -160,6 +183,12 @@ function drawFramed(ctx, f, photos) {
   ctx.translate(-f.crop.x, -f.crop.y); // from here on, use the PNG's own pixels
   f.holes.forEach((hole, i) => {
     ctx.save();
+    if (hole.clip) { // corner points of the only area this photo may cover
+      ctx.beginPath();
+      for (const [x, y] of hole.clip) ctx.lineTo(x, y);
+      ctx.closePath();
+      ctx.clip();
+    }
     ctx.translate(hole.x, hole.y);
     ctx.rotate((hole.tilt || 0) * Math.PI / 180);
     if (photos[i]) {
@@ -225,7 +254,9 @@ function chooseFrame(f) {
 for (const f of FRAMES) {
   const button = document.createElement("button");
   const canvas = document.createElement("canvas");
-  button.append(canvas, `${f.name}, ${f.holes.length}`);
+  const count = document.createElement("small");
+  count.textContent = `${f.holes.length} photos`;
+  button.append(canvas, f.name, count);
   button.setAttribute("aria-label", `${f.name}, ${f.holes.length} photos`);
   button.addEventListener("click", () => { showMessage(f.error || ""); chooseFrame(f); });
   $("choices").append(button);
@@ -402,7 +433,7 @@ async function runBooth(only = -1) {
 /* ---------- Checking the photos ---------- */
 function openReview(status = "Happy with these?") {
   $("reviewStatus").textContent = status;
-  const columns = shots.length > 4 ? 2 : 1;
+  const columns = shots.length > 3 ? 2 : 1;
   setCss("--columns", columns);
   setCss("--rows", Math.ceil(shots.length / columns));
   $("proofs").replaceChildren(...shots.map((shot, i) => {
