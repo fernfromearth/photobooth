@@ -62,9 +62,10 @@ button[aria-pressed="true"], button[aria-selected="true"] {
 #big { flex: 1; min-height: 0; margin: 0 12px 8px; display: grid; place-items: center; container-type: size; }
 #bigFrame { width: min(100cqw, 98cqh * var(--page-ratio)); display: block; box-shadow: var(--paper); }
 #message { margin: 0 16px 8px; padding: 10px 14px; border-radius: 14px; background: var(--cream); text-align: center; }
-#choices { padding: 8px 12px; }
-#choices button { display: flex; flex-direction: column; align-items: center; gap: 6px; width: 104px; padding: 8px 4px; border-radius: 16px; }
-#choices canvas { height: 92px; display: block; }
+#choices { padding: 8px 8px 12px; gap: 6px; overflow-x: auto; justify-content: safe center; }
+#choices button { display: flex; flex-direction: column; align-items: center; gap: 2px; flex: 0 1 104px; min-width: 69px; padding: 8px 2px; border-radius: 14px; font-size: 12px; line-height: 1.3; }
+#choices small { font-size: 11px; opacity: .8; }
+#choices canvas { height: 88px; margin-bottom: 4px; display: block; }
 
 /* Camera */
 #stage { position: relative; flex: 1; min-height: 0; margin: 12px; display: grid; place-items: center; container-type: size; }
