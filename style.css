@@ -156,6 +156,19 @@ button[aria-pressed="true"], button[aria-selected="true"] {
 #next { min-width: 150px; }
 
 /* Decorate */
+/* One fixed height for every tool, so the photo never jumps when you switch. */
+#drawer { height: 164px; display: flex; flex-direction: column; justify-content: center; gap: 10px; }
+#drawer > * { flex: none; }
+#packs button { min-height: 34px; padding: 0 13px; font-size: 14px; }
+#pictures {
+  height: 120px; padding: 2px 4px 8px; overflow: auto hidden;
+  display: grid; grid-auto-flow: column; gap: 8px;
+  grid-template-rows: repeat(2, 51px); grid-auto-columns: 51px;
+}
+#pictures button { min-height: 0; padding: 2px; border-radius: 12px; background: #fff; }
+#pictures canvas { width: 100%; height: 100%; display: block; }
+#pictures:not(:has(button)) { display: block; overflow: auto; font-size: 14px; }
+
 .bar { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 10px 12px; }
 #work { flex: 1; min-height: 0; display: flex; flex-direction: column; }
 #board { flex: 1; min-height: 0; margin: 4px 12px 10px; display: grid; place-items: center; container-type: size; }
@@ -181,4 +194,20 @@ button[aria-pressed="true"], button[aria-selected="true"] {
   #work { flex-direction: row; }
   #tray { width: 330px; padding: 18px; gap: 18px; margin: 4px 12px 12px 0; border-radius: 18px; }
   #stickers { flex-wrap: wrap; }
+}
+@media (min-width: 800px) {
+  #drawer { height: auto; flex: 1; min-height: 0; justify-content: flex-start; }
+  #pictures {
+    flex: 1; height: auto; min-height: 0; overflow: hidden auto; align-content: start;
+    grid-auto-flow: row; grid-template: none; grid-template-columns: repeat(4, 1fr); grid-auto-rows: 66px;
+  }
+}
+/* Small phones: one row of stickers leaves more room for the photo. */
+@media (max-height: 640px) and (max-width: 799px) {
+  #drawer { height: 124px; gap: 6px; }
+  #packs button { min-height: 30px; }
+  #pictures { height: 68px; grid-template-rows: 56px; grid-auto-columns: 56px; }
+  .panel { min-height: 62px; }
+  #stickers { padding: 0 4px 6px; }
+  #stickers button { height: 48px; width: 48px; }
 }
