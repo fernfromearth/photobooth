@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="theme-color" content="#d9ecf7">
 <title>Photobooth</title>
-<link rel="stylesheet" href="style.css?v=11">
+<link rel="stylesheet" href="style.css?v=12">
 </head>
 <body>
 
@@ -254,9 +254,7 @@ function chooseFrame(f) {
 for (const f of FRAMES) {
   const button = document.createElement("button");
   const canvas = document.createElement("canvas");
-  const count = document.createElement("small");
-  count.textContent = `${f.holes.length} photos`;
-  button.append(canvas, f.name, count);
+  button.append(canvas); // picture only; the name below is for screen readers
   button.setAttribute("aria-label", `${f.name}, ${f.holes.length} photos`);
   button.addEventListener("click", () => { showMessage(f.error || ""); chooseFrame(f); });
   $("choices").append(button);
