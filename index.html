@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="theme-color" content="#d9ecf7">
 <title>Photobooth</title>
-<link rel="stylesheet" href="style.css?v=12">
+<link rel="stylesheet" href="style.css?v=13">
 </head>
 <body>
 
@@ -80,13 +80,17 @@
         <button role="tab" data-tool="text" aria-selected="false">Text</button>
         <button role="tab" data-tool="draw" aria-selected="false">Draw</button>
       </div>
+      <div id="drawer">
+      <div id="packs" class="row" data-panel="stickers"></div>
+      <div id="pictures"></div>
       <div id="colors" class="row"></div>
-      <div id="stickers" class="row panel" data-panel="stickers"></div>
+      <div id="stickers" class="row panel"></div>
       <form id="textForm" class="row panel" data-panel="text" hidden>
         <input id="words" maxlength="30" aria-label="Text to add" placeholder="Write something">
         <button class="main">Add</button>
       </form>
       <p class="row panel" data-panel="draw" hidden>Draw on the photo with your finger.</p>
+      </div>
       <div id="edit" class="row">
         <button data-edit="smaller" aria-label="Smaller">−</button>
         <button data-edit="bigger" aria-label="Bigger">+</button>
@@ -585,10 +589,52 @@ function drawSticker(ctx, shape, fill) {
   }
 }
 
+/* ---------- Picture stickers ----------
+   All pictures sit in one image, stickers.webp. Each entry below says where
+   one sticker is inside it: [x, y, width, height]. */
+const PACKS = {
+  Glitter: [
+    [224,304,300,299], [1729,2773,126,133], [831,304,299,297], [1015,906,281,269], [843,2930,83,81], [746,2930,93,85],
+    [0,0,205,300], [209,0,235,300], [869,1718,300,231], [1266,2773,300,139], [175,2773,300,152], [930,2930,65,81],
+    [1134,304,300,297], [0,2400,300,190], [548,1961,300,225], [0,2594,188,175], [907,608,284,287], [1438,304,300,294],
+    [192,2594,300,174], [1355,2400,193,184], [304,2400,191,190], [692,2400,193,187], [1740,2192,197,191],
+  ],
+  Cute: [
+    [1587,906,300,268], [1718,1718,201,227], [496,2594,260,173], [935,2192,201,201], [511,2192,129,203], [525,1194,261,263],
+    [1787,2594,168,154], [0,2192,300,204], [0,608,300,294], [1570,2773,155,139], [0,1194,252,265], [448,0,266,300],
+    [0,2930,150,123], [859,2773,115,146], [454,906,253,272], [1725,2400,112,178], [1347,2192,190,193], [1859,2773,137,131],
+    [154,2930,300,121], [852,1961,300,223], [790,1194,300,262], [889,2400,177,187], [0,1961,300,227], [0,2773,171,153],
+    [458,2930,94,119], [1552,2400,169,184], [556,2930,186,107], [1056,2594,167,165], [1070,2400,281,185], [1227,2594,252,165],
+    [760,2594,120,172], [1140,2192,203,197], [1626,1194,193,251], [978,2773,284,145], [702,2773,153,147], [718,0,214,300],
+    [392,1718,224,232], [304,2192,203,204], [499,2400,189,189], [936,0,273,300], [711,906,300,270], [1541,2192,195,192],
+    [1213,0,279,300], [256,1194,265,265], [1173,1718,285,230], [479,2773,219,151], [603,608,300,292], [269,1463,195,245],
+    [1156,1961,174,220],
+  ],
+  Gems: [
+    [1094,1194,260,257], [1358,1194,264,257], [1559,1961,211,212], [1713,1463,237,241], [620,1718,245,232], [468,1463,246,245],
+    [644,2192,287,203], [1462,1718,252,228], [0,906,263,284], [1456,1463,253,242], [1161,1463,291,243], [159,1718,229,237],
+    [718,1463,246,245], [528,304,299,298], [1300,906,283,269], [884,2594,168,169], [304,1961,240,227], [1496,0,262,300],
+    [1334,1961,221,219], [304,608,295,293], [0,1718,155,239], [968,1463,189,244], [1762,0,140,300], [0,304,220,300],
+    [1499,608,279,285], [1483,2594,300,159], [1782,608,195,285], [1195,608,300,287], [267,906,183,282], [0,1463,265,251],
+  ],
+};
+const sheet = new Image();
+
+// Every picture is drawn around (0,0) with its longer side 100, like the shapes.
+function pictureSize([, , w, h]) {
+  const fit = 100 / Math.max(w, h);
+  return [w * fit, h * fit];
+}
+function drawPicture(ctx, box) {
+  const [w, h] = pictureSize(box);
+  ctx.imageSmoothingQuality = "high";
+  ctx.drawImage(sheet, ...box, -w / 2, -h / 2, w, h);
+}
+
 /* ---------- Decorations ----------
    Plain data, redrawn from scratch every time. That makes undo easy:
    save a copy of the list before each change, put the old copy back. */
-let items = [];     // { kind: "sticker" | "text" | "line", ... }
+let items = [];     // { kind: "sticker" | "picture" | "text" | "line", ... }
 let past = [];      // earlier copies of items, as JSON
 let selected = -1;  // index in items, or -1
 let tool = "stickers";
@@ -622,6 +668,8 @@ function drawPage(ctx, showSelection) {
       ctx.scale(item.scale, item.scale);
       if (item.kind === "sticker") {
         drawSticker(ctx, item.shape, item.color);
+      } else if (item.kind === "picture") {
+        drawPicture(ctx, item.box);
       } else {
         ctx.font = FONT;
         ctx.textAlign = "center";
@@ -651,6 +699,7 @@ function redraw() {
 
 function halfSize(item) {
   if (item.kind === "sticker") return [60, 60];
+  if (item.kind === "picture") return pictureSize(item.box).map((side) => side / 2 + 6);
   pageCtx.save();
   pageCtx.font = FONT;
   const width = pageCtx.measureText(item.text).width;
@@ -789,6 +838,62 @@ page.addEventListener("keydown", (event) => {
 });
 
 /* ---------- Tray ---------- */
+function addSticker(sticker) {
+  addItem({
+    scale: 2.2 * UNIT,
+    // A small random offset, so repeated stickers don't hide each other.
+    x: PAGE_W / 2 + (Math.random() - 0.5) * 400 * UNIT,
+    y: PAGE_H / 2 + (Math.random() - 0.5) * 400 * UNIT,
+    angle: (Math.random() - 0.5) * 0.5,
+    ...sticker,
+  });
+}
+
+let pack = "Glitter"; // "Shapes" is the set that can change colour
+
+// Shows only the parts of the drawer that fit the current tool and pack.
+function updateDrawer() {
+  const pictures = tool === "stickers" && pack !== "Shapes";
+  for (const p of document.querySelectorAll("[data-panel]")) p.hidden = p.dataset.panel !== tool;
+  $("pictures").hidden = !pictures;
+  $("colors").hidden = pictures;
+  $("stickers").hidden = !(tool === "stickers" && pack === "Shapes");
+  for (const b of $("packs").children) b.setAttribute("aria-pressed", b.textContent === pack);
+}
+
+function openPack(name) {
+  pack = name;
+  updateDrawer();
+  if (name === "Shapes" || !sheet.naturalWidth) return;
+  $("pictures").replaceChildren(...PACKS[name].map((box, i) => {
+    const button = document.createElement("button");
+    const canvas = document.createElement("canvas");
+    canvas.width = canvas.height = 120;
+    const ctx = canvas.getContext("2d");
+    ctx.translate(60, 60);
+    ctx.scale(1.15, 1.15);
+    drawPicture(ctx, box);
+    button.append(canvas);
+    button.setAttribute("aria-label", `Add ${name} sticker ${i + 1}`);
+    button.addEventListener("click", () => addSticker({ kind: "picture", box }));
+    return button;
+  }));
+  $("pictures").scrollTo(0, 0);
+}
+
+for (const name of [...Object.keys(PACKS), "Shapes"]) {
+  const button = document.createElement("button");
+  button.textContent = name;
+  button.addEventListener("click", () => openPack(name));
+  $("packs").append(button);
+}
+sheet.onload = () => openPack(pack);
+sheet.onerror = () => {
+  $("pictures").textContent = 'Couldn\'t load "stickers.webp". Check that it\'s next to index.html with exactly that name.';
+};
+sheet.src = "stickers.webp";
+updateDrawer();
+
 function drawTray() {
   for (const button of $("stickers").children) {
     const ctx = button.firstChild.getContext("2d");
@@ -807,13 +912,7 @@ for (const shape of Object.keys(SHAPES)) {
   button.dataset.shape = shape;
   button.setAttribute("aria-label", `Add ${shape.toLowerCase()}`);
   button.append(canvas);
-  button.addEventListener("click", () => addItem({
-    kind: "sticker", shape, scale: 2.2 * UNIT,
-    // A small random offset, so repeated stickers don't hide each other.
-    x: PAGE_W / 2 + (Math.random() - 0.5) * 400 * UNIT,
-    y: PAGE_H / 2 + (Math.random() - 0.5) * 400 * UNIT,
-    angle: (Math.random() - 0.5) * 0.5,
-  }));
+  button.addEventListener("click", () => addSticker({ kind: "sticker", shape }));
   $("stickers").append(button);
 }
 
@@ -825,7 +924,7 @@ for (const [name, value] of Object.entries(COLORS)) {
   button.addEventListener("click", () => {
     color = value;
     for (const b of $("colors").children) b.setAttribute("aria-pressed", b === button);
-    if (items[selected]) { remember(); items[selected].color = value; redraw(); }
+    if (items[selected] && items[selected].kind !== "picture") { remember(); items[selected].color = value; redraw(); }
     drawTray();
   });
   $("colors").append(button);
@@ -836,7 +935,7 @@ for (const tab of $("tools").children) {
   tab.addEventListener("click", () => {
     tool = tab.dataset.tool;
     for (const t of $("tools").children) t.setAttribute("aria-selected", t === tab);
-    for (const p of document.querySelectorAll("[data-panel]")) p.hidden = p.dataset.panel !== tool;
+    updateDrawer();
     if (tool === "draw") selected = -1;
     redraw();
   });
