@@ -70,19 +70,29 @@ button[aria-pressed="true"], button[aria-selected="true"] {
 #stage { position: relative; flex: 1; min-height: 0; margin: 12px; display: grid; place-items: center; container-type: size; }
 /* Same shape as each photo in the frame, so what you see is what you get.
    --shot-ratio and --page-ratio are set by the script when the frame changes. */
-#video, #overlay { grid-area: 1 / 1; box-sizing: content-box; }
+#bezel, #video, #overlay, #tint, #fade { grid-area: 1 / 1; box-sizing: content-box; }
 #video {
+  border-radius: 6px;
   width: min(100cqw - 24px, (100cqh - 28px) * var(--shot-ratio)); aspect-ratio: var(--shot-ratio); object-fit: cover; display: block;
+}
+/* The piece of frame around the hole, lying exactly on top of the video. */
+#bezel {
+  width: min(100cqw - 24px, (100cqh - 28px) * var(--shot-ratio)); aspect-ratio: var(--shot-ratio);
   /* An enamel bezel around the screen. */
   border: 12px solid transparent; border-radius: 18px;
   background: linear-gradient(#222, #222) padding-box, var(--enamel) border-box;
   box-shadow: 0 0 0 1px var(--line), 0 4px 0 #cdb89f, 0 12px 22px #3a223045;
 }
-/* The piece of frame around the hole, lying exactly on top of the video. */
-#overlay {
+#overlay, #tint, #fade {
   position: relative; pointer-events: none; border-radius: 6px;
   width: min(100cqw - 24px, (100cqh - 28px) * var(--shot-ratio));
 }
+#tint, #fade { aspect-ratio: var(--shot-ratio); }
+#tint { mix-blend-mode: multiply; }
+#fade { mix-blend-mode: screen; }
+.filters { flex: none; gap: 6px; padding: 2px 12px 12px; overflow-x: auto; justify-content: safe center; }
+.filters button { flex: none; min-height: 34px; padding: 0 12px; font-size: 14px; }
+#review .filters { padding-top: 12px; padding-bottom: 6px; }
 #video.mirrored { transform: scaleX(-1); }
 #torch { position: absolute; top: 16px; right: 16px; }
 #count {
