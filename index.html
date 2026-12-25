@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="theme-color" content="#d9ecf7">
 <title>Photobooth</title>
-<link rel="stylesheet" href="style.css?v=14">
+<link rel="stylesheet" href="style.css?v=16">
 </head>
 <body>
 
@@ -29,8 +29,12 @@
 
 <section id="camera" class="screen" hidden>
   <div id="stage">
+    <div id="bezel"></div>
     <!-- playsinline: stops iPhone Safari from opening the video fullscreen -->
     <video id="video" autoplay playsinline muted></video>
+    <!-- Colour layers of the filter, lying between the video and the frame. -->
+    <div id="tint"></div>
+    <div id="fade"></div>
     <canvas id="overlay" aria-hidden="true"></canvas>
     <button id="sound" aria-pressed="true" style="position: absolute; top: 16px; left: 16px">Sound</button>
     <button id="torch" aria-pressed="false">Flash</button>
@@ -38,6 +42,7 @@
     <div id="blink"></div>
     <p id="notice" role="status" hidden></p>
   </div>
+  <div class="filters row" role="group" aria-label="Filter"></div>
   <div id="slots" aria-hidden="true"></div>
   <div id="controls">
     <button id="exit">Back</button>
@@ -49,6 +54,7 @@
 <section id="review" class="screen" hidden>
   <p id="reviewStatus" class="heading" role="status"></p>
   <div id="proofs"></div>
+  <div class="filters row" role="group" aria-label="Filter"></div>
   <div class="bar">
     <button id="retakeAll">Retake all</button>
     <button id="print" class="main">Print</button>
@@ -278,6 +284,112 @@ for (const f of FRAMES) {
   image.src = encodeURI(f.file); // spaces become %20
 }
 
+/* ---------- Filters ----------
+   steps: the same functions as CSS "filter", so the live preview (CSS) and the
+          saved photo (our own maths below) get the same colours.
+          1 means "no change" for brightness, contrast and saturate.
+   tint:  multiplied over the photo, like looking through coloured glass
+   fade:  adds light to the shadows, like an old print
+   glow:  soft shine around bright areas   grain: film noise
+   Glow and grain are added when the photo is taken, not in the live preview. */
+const FILTERS = {
+  Original: { steps: [] },
+  Soft:     { steps: [["brightness", 1.1], ["contrast", 0.94], ["saturate", 1.05]], tint: "#fff7f4", glow: 0.22 },
+  Rosy:     { steps: [["brightness", 1.12], ["contrast", 0.95], ["saturate", 1.1]], tint: "#ffe6ec", fade: "#1c0c14", glow: 0.15 },
+  Vintage:  { steps: [["sepia", 0.35], ["contrast", 0.95], ["brightness", 1.08], ["saturate", 1.15]], tint: "#fff0d6", fade: "#241a1e", grain: 16 },
+  Cool:     { steps: [["saturate", 0.85], ["brightness", 1.1], ["contrast", 1.02]], tint: "#e2f0ff", fade: "#0a1420" },
+  Digicam:  { steps: [["brightness", 1.12], ["contrast", 1.22], ["saturate", 1.25]], tint: "#f6fbff", grain: 10 },
+  "B&W":    { steps: [["grayscale", 1], ["contrast", 1.2], ["brightness", 1.08]], grain: 18 },
+};
+let filter = "Original";
+let raws = []; // the photos without a filter, so the filter can still be changed
+
+// Turns one step into 3 rows of [red, green, blue, constant], values 0 to 255.
+function stepMatrix([name, amount]) {
+  const mix = (rows, keep) => rows.map((row, i) => [...row.map((v, j) => v * (1 - keep) + (i === j ? keep : 0)), 0]);
+  const grey = [0.2126, 0.7152, 0.0722]; // how bright each colour looks to our eyes
+  const plain = (k, add) => [[k, 0, 0, add], [0, k, 0, add], [0, 0, k, add]];
+  if (name === "brightness") return plain(amount, 0);
+  if (name === "contrast") return plain(amount, 127.5 * (1 - amount));
+  if (name === "saturate") return mix([grey, grey, grey], amount);
+  if (name === "grayscale") return mix([grey, grey, grey], 1 - amount);
+  if (name === "sepia") return mix([[0.393, 0.769, 0.189], [0.349, 0.686, 0.168], [0.272, 0.534, 0.131]], 1 - amount);
+}
+
+// Returns a filtered copy; the original photo is left alone.
+function applyFilter(raw) {
+  const { steps, tint, fade, glow, grain = 0 } = FILTERS[filter];
+  const { width, height } = raw;
+  const canvas = document.createElement("canvas");
+  canvas.width = width;
+  canvas.height = height;
+  const ctx = canvas.getContext("2d");
+  ctx.drawImage(raw, 0, 0);
+  if (steps.length) {
+    const image = ctx.getImageData(0, 0, width, height);
+    const data = image.data;
+    const matrices = steps.map(stepMatrix);
+    const limit = (v) => (v < 0 ? 0 : v > 255 ? 255 : v);
+    for (let i = 0; i < data.length; i += 4) {
+      let r = data[i], g = data[i + 1], b = data[i + 2];
+      for (const [R, G, B] of matrices) {
+        const r2 = R[0] * r + R[1] * g + R[2] * b + R[3];
+        const g2 = G[0] * r + G[1] * g + G[2] * b + G[3];
+        const b2 = B[0] * r + B[1] * g + B[2] * b + B[3];
+        r = limit(r2); g = limit(g2); b = limit(b2);
+      }
+      const speck = grain && (Math.random() + Math.random() - 1) * grain;
+      data[i] = r + speck; data[i + 1] = g + speck; data[i + 2] = b + speck;
+    }
+    ctx.putImageData(image, 0, 0);
+  }
+  const wash = (mode, colour) => {
+    ctx.globalCompositeOperation = mode;
+    ctx.fillStyle = colour;
+    ctx.fillRect(0, 0, width, height);
+  };
+  if (tint) wash("multiply", tint);
+  if (fade) wash("screen", fade);
+  if (glow) {
+    // Shrinking a picture and stretching it back is a cheap way to blur it.
+    let small = canvas;
+    for (const part of [4, 16]) {
+      const next = document.createElement("canvas");
+      next.width = Math.ceil(width / part);
+      next.height = Math.ceil(height / part);
+      next.getContext("2d").drawImage(small, 0, 0, next.width, next.height);
+      small = next;
+    }
+    ctx.globalCompositeOperation = "screen";
+    ctx.globalAlpha = glow;
+    ctx.imageSmoothingQuality = "high";
+    ctx.drawImage(small, 0, 0, width, height);
+  }
+  return canvas;
+}
+
+function chooseFilter(name) {
+  filter = name;
+  const { steps, tint = "#fff", fade = "#000" } = FILTERS[name]; // white and black change nothing
+  $("video").style.filter = steps.map(([step, amount]) => `${step}(${amount})`).join(" ") || "none";
+  $("tint").style.background = tint;
+  $("fade").style.background = fade;
+  for (const b of document.querySelectorAll(".filters button")) b.setAttribute("aria-pressed", b.textContent === name);
+  if ($("review").hidden) return;
+  shots = raws.map(applyFilter);
+  openReview();
+}
+
+for (const row of document.querySelectorAll(".filters")) {
+  for (const name of Object.keys(FILTERS)) {
+    const button = document.createElement("button");
+    button.textContent = name;
+    button.addEventListener("click", () => chooseFilter(name));
+    row.append(button);
+  }
+}
+chooseFilter("Original");
+
 /* ---------- Sounds ----------
    Made in code, so there are no sound files. A "gain" is a volume knob:
    each sound turns it up quickly and then lets it fade. */
@@ -493,6 +605,7 @@ function setShooting(on) {
   $("shutter").classList.toggle("shooting", on);
   $("shutter").setAttribute("aria-label", on ? "Cancel" : "Start countdown");
   $("flip").disabled = on;
+  for (const b of $("camera").querySelectorAll(".filters button")) b.disabled = on;
   if (!on) $("count").textContent = "";
 }
 
@@ -530,8 +643,9 @@ async function runBooth(only = -1) {
       if (mine !== session) return; // cancelled while waiting
     }
     $("count").textContent = "";
-    shots[i] = grabShot(frame.holes[i]);
     playShutter();
+    raws[i] = grabShot(frame.holes[i]);
+    shots[i] = applyFilter(raws[i]);
     fillSlots();
     if (!matchMedia("(prefers-reduced-motion: reduce)").matches) {
       $("blink").animate([{ opacity: 0.9 }, { opacity: 0 }], 350);
