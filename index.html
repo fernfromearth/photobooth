@@ -299,7 +299,7 @@ const FILTERS = {
   Vintage:  { steps: [["sepia", 0.35], ["contrast", 0.95], ["brightness", 1.08], ["saturate", 1.15]], tint: "#fff0d6", fade: "#241a1e", grain: 16 },
   Cool:     { steps: [["saturate", 0.85], ["brightness", 1.1], ["contrast", 1.02]], tint: "#e2f0ff", fade: "#0a1420" },
   Digicam:  { steps: [["brightness", 1.12], ["contrast", 1.22], ["saturate", 1.25]], tint: "#f6fbff", grain: 10 },
-  "B&W":    { steps: [["grayscale", 1], ["contrast", 1.2], ["brightness", 1.08]], grain: 18 },
+  "B&W":    { steps: [["grayscale", 1], ["contrast", 1.15], ["brightness", 1.06]], tint: "#fff3e4", fade: "#2e1a0e", grain: 16 }, // fade turns black into dark brown
 };
 let filter = "Original";
 let raws = []; // the photos without a filter, so the filter can still be changed
